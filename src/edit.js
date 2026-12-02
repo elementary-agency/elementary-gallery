@@ -1,0 +1,2480 @@
+/**
+ * Elementary FSE Carousel — Block Editor Component (v2.1.0).
+ */
+import { __, sprintf } from '@wordpress/i18n';
+import { useState, useEffect, useMemo } from '@wordpress/element';
+import { useSelect, useRegistry } from '@wordpress/data';
+import { parse } from '@wordpress/blocks';
+import {
+	useBlockProps,
+	InspectorControls,
+	BlockControls,
+	MediaUpload,
+	MediaUploadCheck,
+	MediaPlaceholder,
+} from '@wordpress/block-editor';
+import {
+	PanelBody,
+	RangeControl,
+	ToggleControl,
+	SelectControl,
+	TextControl,
+	Button,
+	ButtonGroup,
+	ToolbarGroup,
+	ToolbarButton,
+	Dropdown,
+	ColorPalette,
+	ColorIndicator,
+	BaseControl,
+	Notice,
+} from '@wordpress/components';
+
+const DEFAULT_IMAGE_SIZES = [
+	{ label: 'Thumbnail', value: 'thumbnail' },
+	{ label: 'Medium', value: 'medium' },
+	{ label: 'Medium Large', value: 'medium_large' },
+	{ label: 'Large', value: 'large' },
+	{ label: 'Full', value: 'full' },
+];
+
+const DISPLAY_MODE_OPTIONS = [
+	{ label: 'Carousel', value: 'carousel' },
+	{ label: 'Gallery', value: 'gallery' },
+];
+
+const IMAGE_SOURCE_OPTIONS = [
+	{ label: 'Manual', value: 'manual' },
+	{ label: 'From Page', value: 'from_page' },
+];
+
+const ITEM_ORDER_OPTIONS = [
+	{ label: 'Random', value: 'random' },
+	{ label: 'Original', value: 'original' },
+	{ label: 'Reverse', value: 'reverse' },
+];
+
+const ASPECT_RATIO_OPTIONS = [
+	{ label: 'Original', value: 'original' },
+	{ label: '2:3', value: '2:3' },
+	{ label: '3:4', value: '3:4' },
+	{ label: '4:5', value: '4:5' },
+	{ label: '1:1', value: '1:1' },
+	{ label: '4:3', value: '4:3' },
+	{ label: '3:2', value: '3:2' },
+	{ label: '16:9', value: '16:9' },
+];
+
+const VALID_RATIOS = new Set(
+	ASPECT_RATIO_OPTIONS.map( ( opt ) => opt.value )
+);
+
+const OBJECT_FIT_OPTIONS = [
+	{ label: 'Cover', value: 'cover' },
+	{ label: 'Contain', value: 'contain' },
+];
+
+const ARROW_POSITION_OPTIONS = [
+	{ label: 'Inside', value: 'inside' },
+	{ label: 'Outside', value: 'outside' },
+];
+
+const DEVICES = [
+	{ id: 'Desktop', label: 'Desktop', short: 'D' },
+	{ id: 'Tablet', label: 'Tablet', short: 'T' },
+	{ id: 'Mobile', label: 'Mobile', short: 'M' },
+];
+
+/**
+ * Strips leading '#' and whitespace from an HTML anchor string.
+ *
+ * @param {string} rawAnchor Raw anchor text.
+ * @return {string} Normalized anchor.
+ */
+function normalizeAnchor( rawAnchor ) {
+	if ( typeof rawAnchor !== 'string' ) {
+		return '';
+	}
+	return rawAnchor.trim().replace( /^#+/, '' ).trim();
+}
+
+/**
+ * Extracts normalized HTML anchor from a parsed block node.
+ *
+ * @param {Object} parsedBlock Parsed block from @wordpress/blocks parse().
+ * @return {string} Normalized anchor or empty string.
+ */
+function extractBlockAnchor( parsedBlock ) {
+	if (
+		parsedBlock?.attributes?.anchor &&
+		typeof parsedBlock.attributes.anchor === 'string'
+	) {
+		return normalizeAnchor( parsedBlock.attributes.anchor );
+	}
+	if (
+		parsedBlock?.originalContent &&
+		typeof parsedBlock.originalContent === 'string'
+	) {
+		const match = parsedBlock.originalContent.match(
+			/\bid=(["'])([^"']+)\1/i
+		);
+		if ( match && match[ 2 ] ) {
+			return normalizeAnchor( match[ 2 ] );
+		}
+	}
+	return '';
+}
+
+/**
+ * Recursively collects deduplicated manual gallery images from parsed blocks
+ * (including nested containers and core/block synced patterns) in the editor.
+ *
+ * @param {Array}    blocks           Parsed block list.
+ * @param {string}   targetAnchor     Normalized anchor filter.
+ * @param {Function} getPatternBlocks Resolver for core/block ref IDs.
+ * @param {Set}      visitedPatterns  Visited pattern IDs to prevent loops.
+ * @param {Array}    collected        Accumulator array.
+ * @param {Set}      seenKeys         Deduplication key set.
+ */
+function collectImagesFromEditorBlocks(
+	blocks,
+	targetAnchor,
+	getPatternBlocks,
+	visitedPatterns,
+	collected,
+	seenKeys
+) {
+	if ( ! Array.isArray( blocks ) ) {
+		return;
+	}
+
+	blocks.forEach( ( block ) => {
+		if ( ! block || typeof block !== 'object' ) {
+			return;
+		}
+
+		if ( block.name === 'elementary/fse-carousel' ) {
+			const attrs = block.attributes || {};
+			const source = attrs.imageSource || 'manual';
+
+			if ( source === 'manual' ) {
+				let matchesAnchor = true;
+				if ( targetAnchor !== '' ) {
+					const blockAnchor = extractBlockAnchor( block );
+					matchesAnchor =
+						blockAnchor !== '' && blockAnchor === targetAnchor;
+				}
+
+				if ( matchesAnchor && Array.isArray( attrs.images ) ) {
+					attrs.images.forEach( ( img ) => {
+						if ( ! img || typeof img !== 'object' ) {
+							return;
+						}
+						const idNum = Number( img.id ) || 0;
+						const urlStr =
+							typeof img.url === 'string' ? img.url.trim() : '';
+						const key =
+							idNum > 0
+								? `id:${ idNum }`
+								: urlStr !== ''
+								? `url:${ urlStr }`
+								: '';
+
+						if ( key && ! seenKeys.has( key ) ) {
+							seenKeys.add( key );
+							collected.push( img );
+						}
+					} );
+				}
+			}
+		}
+
+		if ( block.name === 'core/block' && block.attributes?.ref ) {
+			const patternId = Number( block.attributes.ref ) || 0;
+			if (
+				patternId > 0 &&
+				! visitedPatterns.has( patternId ) &&
+				typeof getPatternBlocks === 'function'
+			) {
+				visitedPatterns.add( patternId );
+				const patternInnerBlocks = getPatternBlocks( patternId );
+				if ( Array.isArray( patternInnerBlocks ) ) {
+					collectImagesFromEditorBlocks(
+						patternInnerBlocks,
+						targetAnchor,
+						getPatternBlocks,
+						visitedPatterns,
+						collected,
+						seenKeys
+					);
+				}
+			}
+		}
+
+		if ( Array.isArray( block.innerBlocks ) && block.innerBlocks.length > 0 ) {
+			collectImagesFromEditorBlocks(
+				block.innerBlocks,
+				targetAnchor,
+				getPatternBlocks,
+				visitedPatterns,
+				collected,
+				seenKeys
+			);
+		}
+	} );
+}
+
+/**
+ * Checks whether a CSS color string represents full transparency.
+ *
+ * @param {string} colorValue Color string.
+ * @return {boolean} True when fully transparent.
+ */
+function isTransparentColor( colorValue ) {
+	if ( ! colorValue ) {
+		return true;
+	}
+	const normalized = String( colorValue ).trim().toLowerCase();
+	return (
+		normalized === 'transparent' ||
+		normalized === 'rgba(0, 0, 0, 0)' ||
+		normalized === 'rgba(0,0,0,0)' ||
+		/^#[0-9a-f]{6}00$/.test( normalized )
+	);
+}
+
+/**
+ * Builds multi-origin color palettes (Theme, Custom, and Default + Transparent/Neutrals).
+ *
+ * @param {Object} blockEditorSettings Settings object from core/block-editor.
+ * @return {Array} Multi-origin palette groups for ColorPalette.
+ */
+function buildEditorColorPalettes( blockEditorSettings ) {
+	const rawFeaturesPalette =
+		blockEditorSettings?.__experimentalFeatures?.color?.palette || {};
+
+	const normalizeList = ( list ) => {
+		if ( ! Array.isArray( list ) ) {
+			return [];
+		}
+		return list
+			.filter(
+				( item ) =>
+					item &&
+					typeof item.color === 'string' &&
+					item.color.trim() !== ''
+			)
+			.map( ( item ) => ( {
+				name: item.name || item.slug || item.color,
+				color: item.color,
+			} ) );
+	};
+
+	const themeOrigins = normalizeList( rawFeaturesPalette.theme );
+	const customOrigins = normalizeList( rawFeaturesPalette.custom );
+	const defaultOrigins = normalizeList( rawFeaturesPalette.default );
+	const legacyColors = normalizeList( blockEditorSettings?.colors );
+
+	const themePalette =
+		themeOrigins.length > 0 ? themeOrigins : legacyColors;
+	const knownColors = new Set(
+		[ ...themePalette, ...customOrigins ].map( ( c ) =>
+			c.color.toLowerCase()
+		)
+	);
+	const extraLegacy = legacyColors.filter(
+		( c ) => ! knownColors.has( c.color.toLowerCase() )
+	);
+	const customPalette = [ ...customOrigins, ...extraLegacy ];
+
+	const essentialDefaults = [
+		{
+			name: __( 'Transparent', 'elementary-fse-carousel' ),
+			color: 'transparent',
+		},
+		{
+			name: __( 'White', 'elementary-fse-carousel' ),
+			color: '#FFFFFF',
+		},
+		{
+			name: __( 'Light Gray', 'elementary-fse-carousel' ),
+			color: '#E5E7EB',
+		},
+		{
+			name: __( 'Medium Gray', 'elementary-fse-carousel' ),
+			color: '#9CA3AF',
+		},
+		{
+			name: __( 'Dark Gray', 'elementary-fse-carousel' ),
+			color: '#374151',
+		},
+		{
+			name: __( 'Black', 'elementary-fse-carousel' ),
+			color: '#000000',
+		},
+	];
+
+	const seenDefaults = new Set(
+		essentialDefaults.map( ( c ) => c.color.toLowerCase() )
+	);
+	const mergedDefaults = [ ...essentialDefaults ];
+	defaultOrigins.forEach( ( item ) => {
+		const lower = item.color.toLowerCase();
+		if ( ! seenDefaults.has( lower ) ) {
+			seenDefaults.add( lower );
+			mergedDefaults.push( item );
+		}
+	} );
+
+	const groups = [];
+	if ( themePalette.length > 0 ) {
+		groups.push( {
+			name: __( 'Theme', 'elementary-fse-carousel' ),
+			colors: themePalette,
+		} );
+	}
+	if ( customPalette.length > 0 ) {
+		groups.push( {
+			name: __( 'Custom', 'elementary-fse-carousel' ),
+			colors: customPalette,
+		} );
+	}
+	groups.push( {
+		name: __( 'Default', 'elementary-fse-carousel' ),
+		colors: mergedDefaults,
+	} );
+
+	return groups;
+}
+
+/**
+ * Normalizes a WordPress media object into a lightweight gallery item.
+ *
+ * @param {Object} media Raw media item from Media Library.
+ * @return {Object|null} Normalized image item.
+ */
+function normalizeMediaItem( media ) {
+	if ( ! media || ! media.id ) {
+		return null;
+	}
+	const rawSizes = media.sizes || media?.media_details?.sizes || {};
+	const normalizedSizes = {};
+	Object.keys( rawSizes ).forEach( ( key ) => {
+		const sizeUrl = rawSizes[ key ]?.url || rawSizes[ key ]?.source_url;
+		if ( sizeUrl ) {
+			normalizedSizes[ key ] = { url: sizeUrl };
+		}
+	} );
+	return {
+		id: Number( media.id ),
+		url: media.url || media.source_url || '',
+		alt: media.alt || media.alt_text || '',
+		sizes: normalizedSizes,
+	};
+}
+
+/**
+ * Resolves the best available URL for the selected WordPress image size.
+ *
+ * @param {Object} image       Stored image item.
+ * @param {string} imageSize   Selected image size slug.
+ * @param {Object} mediaRecord Fresh attachment entity from core store (optional).
+ * @return {string} Image URL.
+ */
+function resolveImageUrl( image, imageSize, mediaRecord ) {
+	const freshSizeUrl =
+		mediaRecord?.media_details?.sizes?.[ imageSize ]?.source_url;
+	if ( freshSizeUrl ) {
+		return freshSizeUrl;
+	}
+	const storedSizeUrl = image?.sizes?.[ imageSize ]?.url;
+	if ( storedSizeUrl ) {
+		return storedSizeUrl;
+	}
+	return mediaRecord?.source_url || image?.url || '';
+}
+
+/**
+ * Reusable header label with synced Desktop / Tablet / Mobile switcher pills.
+ *
+ * @param {Object}   props                Component props.
+ * @param {string}   props.label          Control label.
+ * @param {string}   props.activeDevice   Current editor device ('Desktop'|'Tablet'|'Mobile').
+ * @param {Function} props.onSelectDevice Callback to switch Gutenberg preview device.
+ * @return {JSX.Element} Header element.
+ */
+function ResponsiveLabel( { label, activeDevice, onSelectDevice } ) {
+	return (
+		<span className="efc-responsive-label">
+			<span className="efc-responsive-label__text">{ label }</span>
+			<span
+				className="efc-device-pills"
+				role="group"
+				aria-label={ __(
+					'Responsive device selector',
+					'elementary-fse-carousel'
+				) }
+			>
+				{ DEVICES.map( ( device ) => {
+					const isActive = activeDevice === device.id;
+					return (
+						<button
+							key={ device.id }
+							type="button"
+							className={ `efc-device-pill${
+								isActive ? ' is-active' : ''
+							}` }
+							onClick={ () => onSelectDevice( device.id ) }
+							title={ sprintf(
+								/* translators: %s: Device name (Desktop, Tablet, Mobile). */
+								__(
+									'Switch to %s view',
+									'elementary-fse-carousel'
+								),
+								device.label
+							) }
+							aria-label={ sprintf(
+								/* translators: %s: Device name (Desktop, Tablet, Mobile). */
+								__(
+									'Switch to %s view',
+									'elementary-fse-carousel'
+								),
+								device.label
+							) }
+							aria-pressed={ isActive }
+						>
+							{ device.short }
+						</button>
+					);
+				} ) }
+			</span>
+		</span>
+	);
+}
+
+/**
+ * Multi-origin popover color picker supporting Theme, Custom, Default palettes, Alpha, and Transparent.
+ *
+ * @param {Object}   props              Component props.
+ * @param {string}   props.label        Control label.
+ * @param {string}   props.value        Current color value.
+ * @param {string}   props.defaultValue Default fallback color.
+ * @param {Array}    props.palettes     Multi-origin palette groups.
+ * @param {boolean}  props.enableAlpha  Whether alpha transparency is enabled.
+ * @param {Function} props.onChange     Color change handler.
+ * @return {JSX.Element} Color control row.
+ */
+function ThemeColorControl( {
+	label,
+	value,
+	defaultValue,
+	palettes,
+	enableAlpha = true,
+	onChange,
+} ) {
+	const transparentActive = isTransparentColor( value );
+	const displayValue = transparentActive
+		? __( 'Transparent', 'elementary-fse-carousel' )
+		: value;
+
+	return (
+		<div className="efc-color-row">
+			<span className="efc-color-row__label">{ label }</span>
+			<Dropdown
+				popoverProps={ { placement: 'left-start' } }
+				renderToggle={ ( { isOpen, onToggle } ) => (
+					<button
+						type="button"
+						className={ `efc-color-row__trigger${
+							transparentActive ? ' is-transparent' : ''
+						}` }
+						onClick={ onToggle }
+						aria-expanded={ isOpen }
+						aria-label={ sprintf(
+							/* translators: %s: Color setting label. */
+							__( 'Select %s', 'elementary-fse-carousel' ),
+							label
+						) }
+					>
+						<ColorIndicator
+							colorValue={
+								transparentActive ? 'transparent' : value
+							}
+						/>
+						<span className="efc-color-row__value">
+							{ displayValue }
+						</span>
+					</button>
+				) }
+				renderContent={ () => (
+					<div className="efc-color-popover">
+						<div className="efc-color-popover__header">
+							<span>{ label }</span>
+							<div className="efc-color-popover__actions">
+								<Button
+									variant={
+										transparentActive
+											? 'secondary'
+											: 'tertiary'
+									}
+									size="small"
+									onClick={ () => onChange( 'transparent' ) }
+								>
+									{ __(
+										'Transparent',
+										'elementary-fse-carousel'
+									) }
+								</Button>
+								<Button
+									variant="tertiary"
+									size="small"
+									onClick={ () => onChange( defaultValue ) }
+								>
+									{ __( 'Reset', 'elementary-fse-carousel' ) }
+								</Button>
+							</div>
+						</div>
+						<ColorPalette
+							colors={ palettes }
+							value={ value }
+							onChange={ ( nextColor ) =>
+								onChange( nextColor || 'transparent' )
+							}
+							enableAlpha={ enableAlpha }
+							clearable={ false }
+						/>
+					</div>
+				) }
+			/>
+		</div>
+	);
+}
+
+export default function Edit( { attributes, setAttributes } ) {
+	const {
+		displayMode,
+		imageSource,
+		sourcePageId,
+		sourceAnchor,
+		itemLimit,
+		itemOrder,
+		images,
+		imageSize,
+		aspectRatio,
+		aspectRatioDesktop,
+		aspectRatioTablet,
+		aspectRatioMobile,
+		objectFit,
+		columnsDesktop,
+		columnsTablet,
+		columnsMobile,
+		enableLightbox,
+		showLightboxCounter,
+		slidesPerViewDesktop,
+		slidesPerViewTablet,
+		slidesPerViewMobile,
+		slidesPerGroupDesktop,
+		slidesPerGroupTablet,
+		slidesPerGroupMobile,
+		infiniteLoop,
+		autoplay,
+		autoplayDelay,
+		transitionSpeed,
+		pauseOnHover,
+		enableHoverZoom,
+		zoomScale,
+		zoomDuration,
+		showArrowsDesktop,
+		showArrowsTablet,
+		showArrowsMobile,
+		arrowPositionDesktop,
+		arrowPositionTablet,
+		arrowPositionMobile,
+		showDotsDesktop,
+		showDotsTablet,
+		showDotsMobile,
+		slideGapDesktop,
+		slideGapTablet,
+		slideGapMobile,
+		imageBorderRadius,
+		arrowButtonSizeDesktop,
+		arrowButtonSizeTablet,
+		arrowButtonSizeMobile,
+		arrowIconSizeDesktop,
+		arrowIconSizeTablet,
+		arrowIconSizeMobile,
+		arrowIconStrokeWidth,
+		arrowEdgeOffsetDesktop,
+		arrowEdgeOffsetTablet,
+		arrowEdgeOffsetMobile,
+		arrowIconColor,
+		arrowIconHoverColor,
+		arrowBgColor,
+		arrowBgHoverColor,
+		arrowBorderColor,
+		arrowBorderHoverColor,
+		arrowBorderWidth,
+		arrowBorderRadius,
+		dotSize,
+		dotSpacing,
+		dotTopSpacing,
+		dotInactiveColor,
+		dotActiveColor,
+	} = attributes;
+
+	const isGalleryMode = displayMode === 'gallery';
+	const isFromPage = imageSource === 'from_page';
+
+	const registry = useRegistry();
+	const [ arrowColorTab, setArrowColorTab ] = useState( 'normal' );
+	const [ previewIndex, setPreviewIndex ] = useState( 0 );
+	const [ draggedIndex, setDraggedIndex ] = useState( null );
+	const [ dragOverIndex, setDragOverIndex ] = useState( null );
+
+	// Read active device, editor settings, published pages, and source page content.
+	const {
+		activeDevice,
+		blockEditorSettings,
+		editorImageSizes,
+		publishedPages,
+		sourcePageRecord,
+		getPatternBlocks,
+	} = useSelect(
+		( select ) => {
+			let currentDevice = 'Desktop';
+			const editorStore = select( 'core/editor' );
+			const editPostStore = select( 'core/edit-post' );
+			const editSiteStore = select( 'core/edit-site' );
+
+			if (
+				editorStore &&
+				typeof editorStore.getDeviceType === 'function'
+			) {
+				currentDevice = editorStore.getDeviceType() || 'Desktop';
+			} else if (
+				editPostStore &&
+				typeof editPostStore.__experimentalGetPreviewDeviceType ===
+					'function'
+			) {
+				currentDevice =
+					editPostStore.__experimentalGetPreviewDeviceType() ||
+					'Desktop';
+			} else if (
+				editSiteStore &&
+				typeof editSiteStore.__experimentalGetPreviewDeviceType ===
+					'function'
+			) {
+				currentDevice =
+					editSiteStore.__experimentalGetPreviewDeviceType() ||
+					'Desktop';
+			}
+
+			const normalizedDevice = [ 'Desktop', 'Tablet', 'Mobile' ].includes(
+				currentDevice
+			)
+				? currentDevice
+				: 'Desktop';
+
+			const settings =
+				select( 'core/block-editor' )?.getSettings?.() || {};
+
+			const coreStore = select( 'core' );
+			let pagesList = [];
+			let pageRecord = null;
+
+			if ( isFromPage && coreStore ) {
+				const rawPages = coreStore.getEntityRecords(
+					'postType',
+					'page',
+					{
+						per_page: -1,
+						status: 'publish',
+						orderby: 'title',
+						order: 'asc',
+					}
+				);
+				if ( Array.isArray( rawPages ) ) {
+					pagesList = rawPages;
+				}
+
+				if ( Number( sourcePageId ) > 0 ) {
+					pageRecord = coreStore.getEntityRecord(
+						'postType',
+						'page',
+						Number( sourcePageId )
+					);
+				}
+			}
+
+			const resolvePatternBlocks = ( patternId ) => {
+				if ( ! coreStore ) {
+					return null;
+				}
+				const patternEntity = coreStore.getEntityRecord(
+					'postType',
+					'wp_block',
+					patternId
+				);
+				const rawContent =
+					patternEntity?.content?.raw ||
+					( typeof patternEntity?.content === 'string'
+						? patternEntity.content
+						: '' );
+				if ( ! rawContent ) {
+					return null;
+				}
+				try {
+					return parse( rawContent );
+				} catch ( err ) {
+					return null;
+				}
+			};
+
+			return {
+				activeDevice: normalizedDevice,
+				blockEditorSettings: settings,
+				editorImageSizes: settings.imageSizes || [],
+				publishedPages: pagesList,
+				sourcePageRecord: pageRecord,
+				getPatternBlocks: resolvePatternBlocks,
+			};
+		},
+		[ isFromPage, sourcePageId ]
+	);
+
+	// Resolve source images (either manual array or parsed from selected page + anchor).
+	const {
+		displayedImages,
+		sourceNotice,
+	} = useMemo( () => {
+		if ( ! isFromPage ) {
+			return {
+				displayedImages: Array.isArray( images ) ? images : [],
+				sourceNotice: null,
+			};
+		}
+
+		const pageIdNum = Number( sourcePageId ) || 0;
+		if ( pageIdNum <= 0 ) {
+			return {
+				displayedImages: [],
+				sourceNotice: {
+					status: 'info',
+					message: __(
+						'Select a source page to preview images dynamically.',
+						'elementary-fse-carousel'
+					),
+				},
+			};
+		}
+
+		if ( sourcePageRecord === null ) {
+			return {
+				displayedImages: [],
+				sourceNotice: {
+					status: 'info',
+					message: __(
+						'Loading source page content…',
+						'elementary-fse-carousel'
+					),
+				},
+			};
+		}
+
+		if (
+			! sourcePageRecord ||
+			sourcePageRecord.status !== 'publish'
+		) {
+			return {
+				displayedImages: [],
+				sourceNotice: {
+					status: 'warning',
+					message: __(
+						'The selected source page is unavailable or not published.',
+						'elementary-fse-carousel'
+					),
+				},
+			};
+		}
+
+		const rawContent =
+			sourcePageRecord?.content?.raw ||
+			( typeof sourcePageRecord?.content === 'string'
+				? sourcePageRecord.content
+				: '' );
+
+		if ( ! rawContent.trim() ) {
+			return {
+				displayedImages: [],
+				sourceNotice: {
+					status: 'warning',
+					message: __(
+						'No matching gallery block or images were found on the selected page.',
+						'elementary-fse-carousel'
+					),
+				},
+			};
+		}
+
+		let parsedBlocks = [];
+		try {
+			parsedBlocks = parse( rawContent );
+		} catch ( err ) {
+			parsedBlocks = [];
+		}
+
+		const normalizedAnchor = normalizeAnchor( sourceAnchor );
+		const collected = [];
+		const seenKeys = new Set();
+		const visitedPatterns = new Set();
+
+		collectImagesFromEditorBlocks(
+			parsedBlocks,
+			normalizedAnchor,
+			getPatternBlocks,
+			visitedPatterns,
+			collected,
+			seenKeys
+		);
+
+		if ( collected.length === 0 ) {
+			return {
+				displayedImages: [],
+				sourceNotice: {
+					status: 'warning',
+					message:
+						normalizedAnchor !== ''
+							? sprintf(
+									/* translators: %s: Normalized HTML anchor. */
+									__(
+										'No manual gallery block with anchor "%s" was found on the selected page.',
+										'elementary-fse-carousel'
+									),
+									normalizedAnchor
+							  )
+							: __(
+									'No matching manual gallery block with images was found on the selected page.',
+									'elementary-fse-carousel'
+							  ),
+				},
+			};
+		}
+
+		const ordered = [ ...collected ];
+		if ( itemOrder === 'reverse' ) {
+			ordered.reverse();
+		}
+
+		const limitNum = Math.max( 0, Number( itemLimit ) || 0 );
+		const finalList =
+			limitNum > 0 && ordered.length > limitNum
+				? ordered.slice( 0, limitNum )
+				: ordered;
+
+		return {
+			displayedImages: finalList,
+			sourceNotice: null,
+		};
+	}, [
+		isFromPage,
+		sourcePageId,
+		sourceAnchor,
+		itemLimit,
+		itemOrder,
+		images,
+		sourcePageRecord,
+		getPatternBlocks,
+	] );
+
+	// Fetch live attachment records for displayed images.
+	const mediaMap = useSelect(
+		( select ) => {
+			const coreStore = select( 'core' );
+			const attachmentMap = {};
+			if (
+				coreStore &&
+				Array.isArray( displayedImages ) &&
+				displayedImages.length > 0
+			) {
+				displayedImages.forEach( ( img ) => {
+					if ( img?.id ) {
+						const record = coreStore.getMedia( img.id );
+						if ( record ) {
+							attachmentMap[ img.id ] = record;
+						}
+					}
+				} );
+			}
+			return attachmentMap;
+		},
+		[ displayedImages ]
+	);
+
+	const editorColorPalettes = useMemo(
+		() => buildEditorColorPalettes( blockEditorSettings ),
+		[ blockEditorSettings ]
+	);
+
+	const pageSelectOptions = useMemo( () => {
+		const options = [
+			{
+				label: __(
+					'— Select a page —',
+					'elementary-fse-carousel'
+				),
+				value: '0',
+			},
+		];
+		publishedPages.forEach( ( page ) => {
+			const titleText =
+				page?.title?.rendered ||
+				page?.title?.raw ||
+				sprintf(
+					/* translators: %d: Page ID. */
+					__( 'Page #%d', 'elementary-fse-carousel' ),
+					page.id
+				);
+			options.push( {
+				label: `${ titleText } (#${ page.id })`,
+				value: String( page.id ),
+			} );
+		} );
+		return options;
+	}, [ publishedPages ] );
+
+	// Synchronize device selection back to Gutenberg's top bar device switcher.
+	const setPreviewDevice = ( nextDevice ) => {
+		const editorDispatch = registry.dispatch( 'core/editor' );
+		if (
+			editorDispatch &&
+			typeof editorDispatch.setDeviceType === 'function'
+		) {
+			editorDispatch.setDeviceType( nextDevice );
+			return;
+		}
+		const editPostDispatch = registry.dispatch( 'core/edit-post' );
+		if (
+			editPostDispatch &&
+			typeof editPostDispatch.__experimentalSetPreviewDeviceType ===
+				'function'
+		) {
+			editPostDispatch.__experimentalSetPreviewDeviceType( nextDevice );
+			return;
+		}
+		const editSiteDispatch = registry.dispatch( 'core/edit-site' );
+		if (
+			editSiteDispatch &&
+			typeof editSiteDispatch.__experimentalSetPreviewDeviceType ===
+				'function'
+		) {
+			editSiteDispatch.__experimentalSetPreviewDeviceType( nextDevice );
+		}
+	};
+
+	const imageSizeOptions = useMemo( () => {
+		if (
+			! Array.isArray( editorImageSizes ) ||
+			editorImageSizes.length === 0
+		) {
+			return DEFAULT_IMAGE_SIZES;
+		}
+		return editorImageSizes.map( ( size ) => ( {
+			label: size.name,
+			value: size.slug,
+		} ) );
+	}, [ editorImageSizes ] );
+
+	const getResponsiveValue = ( baseName ) =>
+		attributes[ `${ baseName }${ activeDevice }` ];
+
+	const setResponsiveValue = ( baseName, nextValue ) => {
+		setAttributes( {
+			[ `${ baseName }${ activeDevice }` ]: nextValue,
+		} );
+	};
+
+	// Aspect ratio helpers with v1.1.0 single aspectRatio fallback.
+	const legacyRatio =
+		aspectRatio && VALID_RATIOS.has( aspectRatio )
+			? aspectRatio
+			: 'original';
+
+	const resolveDeviceAspectRatio = ( rawVal ) => {
+		if ( typeof rawVal === 'string' && rawVal !== '' && VALID_RATIOS.has( rawVal ) ) {
+			return rawVal;
+		}
+		return legacyRatio;
+	};
+
+	const ratioDesktop = resolveDeviceAspectRatio( aspectRatioDesktop );
+	const ratioTablet = resolveDeviceAspectRatio( aspectRatioTablet );
+	const ratioMobile = resolveDeviceAspectRatio( aspectRatioMobile );
+
+	const activeAspectRatio =
+		activeDevice === 'Desktop'
+			? ratioDesktop
+			: activeDevice === 'Tablet'
+			? ratioTablet
+			: ratioMobile;
+
+	const setDeviceAspectRatio = ( nextRatio ) => {
+		setAttributes( {
+			[ `aspectRatio${ activeDevice }` ]: nextRatio,
+		} );
+	};
+
+	const ratioToCss = ( ratioVal ) =>
+		ratioVal && ratioVal !== 'original'
+			? ratioVal.replace( ':', ' / ' )
+			: 'auto';
+
+	const activeSlidesPerView = getResponsiveValue( 'slidesPerView' );
+	const activeSlidesPerGroup = getResponsiveValue( 'slidesPerGroup' );
+	const activeShowArrows = getResponsiveValue( 'showArrows' );
+	const activeArrowPosition = getResponsiveValue( 'arrowPosition' );
+	const activeShowDots = getResponsiveValue( 'showDots' );
+	const activeColumns = getResponsiveValue( 'columns' );
+
+	const imageCount = Array.isArray( displayedImages )
+		? displayedImages.length
+		: 0;
+	const manualImageCount = Array.isArray( images ) ? images.length : 0;
+
+	const canSlideActive = imageCount > activeSlidesPerView;
+	const effectiveArrowsActive =
+		! isGalleryMode && activeShowArrows && canSlideActive;
+	const effectiveDotsActive =
+		! isGalleryMode && activeShowDots && canSlideActive;
+
+	const maxStartIndex = Math.max( 0, imageCount - activeSlidesPerView );
+
+	useEffect( () => {
+		if ( previewIndex > maxStartIndex ) {
+			setPreviewIndex( maxStartIndex );
+		}
+	}, [ previewIndex, maxStartIndex ] );
+
+	// Manual gallery selection & drag-and-drop sorting handlers.
+	const handleSelectGallery = ( selectedMedia ) => {
+		if ( ! Array.isArray( selectedMedia ) ) {
+			return;
+		}
+		const normalized = selectedMedia
+			.map( normalizeMediaItem )
+			.filter( Boolean );
+		setAttributes( { images: normalized } );
+	};
+
+	const handleAppendImages = ( selectedMedia ) => {
+		if ( ! Array.isArray( selectedMedia ) ) {
+			return;
+		}
+		const currentManual = Array.isArray( images ) ? images : [];
+		const existingIds = new Set( currentManual.map( ( img ) => img.id ) );
+		const appended = selectedMedia
+			.map( normalizeMediaItem )
+			.filter( ( item ) => item && ! existingIds.has( item.id ) );
+		setAttributes( { images: [ ...currentManual, ...appended ] } );
+	};
+
+	const handleRemoveImage = ( indexToRemove ) => {
+		const currentManual = Array.isArray( images ) ? images : [];
+		const nextImages = currentManual.filter(
+			( _, idx ) => idx !== indexToRemove
+		);
+		setAttributes( { images: nextImages } );
+	};
+
+	const handleMoveImage = ( fromIndex, toIndex ) => {
+		const currentManual = Array.isArray( images ) ? images : [];
+		if (
+			toIndex < 0 ||
+			toIndex >= currentManual.length ||
+			fromIndex === toIndex
+		) {
+			return;
+		}
+		const reordered = [ ...currentManual ];
+		const [ movedItem ] = reordered.splice( fromIndex, 1 );
+		reordered.splice( toIndex, 0, movedItem );
+		setAttributes( { images: reordered } );
+	};
+
+	const handleDragStart = ( index ) => {
+		setDraggedIndex( index );
+	};
+
+	const handleDragOver = ( event, index ) => {
+		event.preventDefault();
+		if ( dragOverIndex !== index ) {
+			setDragOverIndex( index );
+		}
+	};
+
+	const handleDrop = ( event, dropIndex ) => {
+		event.preventDefault();
+		if ( draggedIndex !== null && draggedIndex !== dropIndex ) {
+			handleMoveImage( draggedIndex, dropIndex );
+		}
+		setDraggedIndex( null );
+		setDragOverIndex( null );
+	};
+
+	const handleDragEnd = () => {
+		setDraggedIndex( null );
+		setDragOverIndex( null );
+	};
+
+	const handlePrevSlide = () => {
+		if ( ! canSlideActive ) {
+			return;
+		}
+		setPreviewIndex( ( current ) => {
+			const next = current - activeSlidesPerGroup;
+			if ( next < 0 ) {
+				return infiniteLoop ? maxStartIndex : 0;
+			}
+			return next;
+		} );
+	};
+
+	const handleNextSlide = () => {
+		if ( ! canSlideActive ) {
+			return;
+		}
+		setPreviewIndex( ( current ) => {
+			const next = current + activeSlidesPerGroup;
+			if ( next > maxStartIndex ) {
+				return infiniteLoop ? 0 : maxStartIndex;
+			}
+			return next;
+		} );
+	};
+
+	// Compute per-breakpoint safe padding and arrow positioning CSS custom properties.
+	const canSlideDesktop = imageCount > slidesPerViewDesktop;
+	const canSlideTablet = imageCount > slidesPerViewTablet;
+	const canSlideMobile = imageCount > slidesPerViewMobile;
+
+	const safePadDesktop =
+		! isGalleryMode &&
+		showArrowsDesktop &&
+		canSlideDesktop &&
+		arrowPositionDesktop === 'outside'
+			? `${ arrowButtonSizeDesktop + arrowEdgeOffsetDesktop }px`
+			: '0px';
+	const safePadTablet =
+		! isGalleryMode &&
+		showArrowsTablet &&
+		canSlideTablet &&
+		arrowPositionTablet === 'outside'
+			? `${ arrowButtonSizeTablet + arrowEdgeOffsetTablet }px`
+			: '0px';
+	const safePadMobile =
+		! isGalleryMode &&
+		showArrowsMobile &&
+		canSlideMobile &&
+		arrowPositionMobile === 'outside'
+			? `${ arrowButtonSizeMobile + arrowEdgeOffsetMobile }px`
+			: '0px';
+
+	const effectiveStrokeWidth = arrowIconStrokeWidth ?? 2;
+
+	const cssVariables = {
+		'--efc-cols-desktop': String( columnsDesktop ),
+		'--efc-cols-tablet': String( columnsTablet ),
+		'--efc-cols-mobile': String( columnsMobile ),
+		'--efc-spv-desktop': String( slidesPerViewDesktop ),
+		'--efc-spv-tablet': String( slidesPerViewTablet ),
+		'--efc-spv-mobile': String( slidesPerViewMobile ),
+		'--efc-gap-desktop': `${ slideGapDesktop }px`,
+		'--efc-gap-tablet': `${ slideGapTablet }px`,
+		'--efc-gap-mobile': `${ slideGapMobile }px`,
+		'--efc-stage-pad-desktop': safePadDesktop,
+		'--efc-stage-pad-tablet': safePadTablet,
+		'--efc-stage-pad-mobile': safePadMobile,
+		'--efc-arrow-pos-desktop':
+			arrowPositionDesktop === 'outside'
+				? '0px'
+				: `${ arrowEdgeOffsetDesktop }px`,
+		'--efc-arrow-pos-tablet':
+			arrowPositionTablet === 'outside'
+				? '0px'
+				: `${ arrowEdgeOffsetTablet }px`,
+		'--efc-arrow-pos-mobile':
+			arrowPositionMobile === 'outside'
+				? '0px'
+				: `${ arrowEdgeOffsetMobile }px`,
+		'--efc-arrow-size-desktop': `${ arrowButtonSizeDesktop }px`,
+		'--efc-arrow-size-tablet': `${ arrowButtonSizeTablet }px`,
+		'--efc-arrow-size-mobile': `${ arrowButtonSizeMobile }px`,
+		'--efc-arrow-icon-desktop': `${ arrowIconSizeDesktop }px`,
+		'--efc-arrow-icon-tablet': `${ arrowIconSizeTablet }px`,
+		'--efc-arrow-icon-mobile': `${ arrowIconSizeMobile }px`,
+		'--efc-arrow-stroke-width': String( effectiveStrokeWidth ),
+		'--efc-image-radius': `${ imageBorderRadius }px`,
+		'--efc-aspect-ratio-desktop': ratioToCss( ratioDesktop ),
+		'--efc-aspect-ratio-tablet': ratioToCss( ratioTablet ),
+		'--efc-aspect-ratio-mobile': ratioToCss( ratioMobile ),
+		'--efc-aspect-ratio': ratioToCss( activeAspectRatio ),
+		'--efc-object-fit': objectFit,
+		'--efc-zoom-scale': String( zoomScale ),
+		'--efc-zoom-duration': `${ zoomDuration }ms`,
+		'--efc-transition-speed': `${ transitionSpeed }ms`,
+		'--efc-arrow-color': arrowIconColor || 'transparent',
+		'--efc-arrow-hover-color': arrowIconHoverColor || 'transparent',
+		'--efc-arrow-bg': arrowBgColor || 'transparent',
+		'--efc-arrow-hover-bg': arrowBgHoverColor || 'transparent',
+		'--efc-arrow-border-color': arrowBorderColor || 'transparent',
+		'--efc-arrow-hover-border-color':
+			arrowBorderHoverColor || 'transparent',
+		'--efc-arrow-border-width': `${ arrowBorderWidth }px`,
+		'--efc-arrow-radius': `${ arrowBorderRadius }%`,
+		'--efc-dot-size': `${ dotSize }px`,
+		'--efc-dot-spacing': `${ dotSpacing }px`,
+		'--efc-dot-top-spacing': `${ dotTopSpacing }px`,
+		'--efc-dot-inactive-color': dotInactiveColor || 'transparent',
+		'--efc-dot-active-color': dotActiveColor || 'transparent',
+		'--efc-preview-index': String( previewIndex ),
+	};
+
+	const activeRatioIsFixed = activeAspectRatio !== 'original';
+
+	const rootClasses = [
+		'efc-carousel-root',
+		'efc-editor-root',
+		isGalleryMode ? 'efc-mode-gallery' : 'efc-mode-carousel',
+		ratioDesktop === 'original'
+			? 'efc-ratio-mosaic-desktop'
+			: 'efc-ratio-fixed-desktop',
+		ratioTablet === 'original'
+			? 'efc-ratio-mosaic-tablet'
+			: 'efc-ratio-fixed-tablet',
+		ratioMobile === 'original'
+			? 'efc-ratio-mosaic-mobile'
+			: 'efc-ratio-fixed-mobile',
+		enableHoverZoom ? 'efc-has-hover-zoom' : '',
+		isGalleryMode && enableLightbox ? 'efc-has-lightbox' : '',
+		activeRatioIsFixed ? 'efc-has-aspect-ratio' : '',
+	]
+		.filter( Boolean )
+		.join( ' ' );
+
+	const blockProps = useBlockProps( {
+		className: rootClasses,
+		style: cssVariables,
+		'data-efc-preview-device': activeDevice.toLowerCase(),
+	} );
+
+	const pageSnapIndices = useMemo( () => {
+		if ( ! canSlideActive ) {
+			return [];
+		}
+		const snaps = [];
+		for (
+			let idx = 0;
+			idx <= maxStartIndex;
+			idx += activeSlidesPerGroup
+		) {
+			snaps.push( idx );
+		}
+		if ( snaps[ snaps.length - 1 ] !== maxStartIndex ) {
+			snaps.push( maxStartIndex );
+		}
+		return snaps;
+	}, [ canSlideActive, maxStartIndex, activeSlidesPerGroup ] );
+
+	return (
+		<>
+			{ ! isFromPage && manualImageCount > 0 && (
+				<BlockControls>
+					<ToolbarGroup>
+						<MediaUploadCheck>
+							<MediaUpload
+								onSelect={ handleSelectGallery }
+								allowedTypes={ [ 'image' ] }
+								multiple
+								gallery
+								value={ ( images || [] ).map(
+									( img ) => img.id
+								) }
+								render={ ( { open } ) => (
+									<ToolbarButton
+										onClick={ open }
+										label={ __(
+											'Edit Gallery',
+											'elementary-fse-carousel'
+										) }
+									>
+										{ __(
+											'Edit Gallery',
+											'elementary-fse-carousel'
+										) }
+									</ToolbarButton>
+								) }
+							/>
+						</MediaUploadCheck>
+					</ToolbarGroup>
+				</BlockControls>
+			) }
+
+			{ /* General Tab (Settings) */ }
+			<InspectorControls>
+				<PanelBody
+					title={ __( 'Gallery Media', 'elementary-fse-carousel' ) }
+					initialOpen={ true }
+				>
+					<SelectControl
+						label={ __(
+							'Image Source',
+							'elementary-fse-carousel'
+						) }
+						value={ imageSource }
+						options={ IMAGE_SOURCE_OPTIONS }
+						onChange={ ( value ) =>
+							setAttributes( { imageSource: value } )
+						}
+					/>
+
+					{ ! isFromPage ? (
+						<BaseControl
+							label={ __(
+								'Gallery Images',
+								'elementary-fse-carousel'
+							) }
+							help={ __(
+								'Drag and drop thumbnails below to reorder slides.',
+								'elementary-fse-carousel'
+							) }
+						>
+							<MediaUploadCheck>
+								<div className="efc-media-actions">
+									<MediaUpload
+										onSelect={ handleSelectGallery }
+										allowedTypes={ [ 'image' ] }
+										multiple
+										gallery
+										value={ ( images || [] ).map(
+											( img ) => img.id
+										) }
+										render={ ( { open } ) => (
+											<Button
+												variant="secondary"
+												onClick={ open }
+											>
+												{ manualImageCount > 0
+													? __(
+															'Edit Gallery',
+															'elementary-fse-carousel'
+													  )
+													: __(
+															'Select Images',
+															'elementary-fse-carousel'
+													  ) }
+											</Button>
+										) }
+									/>
+									{ manualImageCount > 0 && (
+										<MediaUpload
+											onSelect={ handleAppendImages }
+											allowedTypes={ [ 'image' ] }
+											multiple
+											render={ ( { open } ) => (
+												<Button
+													variant="tertiary"
+													onClick={ open }
+												>
+													{ __(
+														'Add More',
+														'elementary-fse-carousel'
+													) }
+												</Button>
+											) }
+										/>
+									) }
+								</div>
+							</MediaUploadCheck>
+							{ manualImageCount > 0 && (
+								<div
+									className="efc-sortable-grid"
+									role="list"
+									aria-label={ __(
+										'Selected gallery images',
+										'elementary-fse-carousel'
+									) }
+								>
+									{ images.map( ( img, index ) => {
+										const thumbUrl = resolveImageUrl(
+											img,
+											'thumbnail',
+											mediaMap[ img.id ]
+										);
+										const isDragging =
+											draggedIndex === index;
+										const isDragOver =
+											dragOverIndex === index;
+										return (
+											<div
+												key={ `${ img.id }-${ index }` }
+												role="listitem"
+												className={ [
+													'efc-sortable-item',
+													isDragging
+														? 'is-dragging'
+														: '',
+													isDragOver
+														? 'is-drag-over'
+														: '',
+												]
+													.filter( Boolean )
+													.join( ' ' ) }
+												draggable
+												onDragStart={ () =>
+													handleDragStart( index )
+												}
+												onDragOver={ ( event ) =>
+													handleDragOver(
+														event,
+														index
+													)
+												}
+												onDrop={ ( event ) =>
+													handleDrop( event, index )
+												}
+												onDragEnd={ handleDragEnd }
+											>
+												<img
+													src={ thumbUrl }
+													alt={ img.alt || '' }
+													className="efc-sortable-item__img"
+												/>
+												<div className="efc-sortable-item__controls">
+													<button
+														type="button"
+														className="efc-sortable-btn"
+														onClick={ () =>
+															handleMoveImage(
+																index,
+																index - 1
+															)
+														}
+														disabled={ index === 0 }
+														aria-label={ __(
+															'Move image backward',
+															'elementary-fse-carousel'
+														) }
+													>
+														&lsaquo;
+													</button>
+													<button
+														type="button"
+														className="efc-sortable-btn"
+														onClick={ () =>
+															handleMoveImage(
+																index,
+																index + 1
+															)
+														}
+														disabled={
+															index ===
+															manualImageCount - 1
+														}
+														aria-label={ __(
+															'Move image forward',
+															'elementary-fse-carousel'
+														) }
+													>
+														&rsaquo;
+													</button>
+													<button
+														type="button"
+														className="efc-sortable-btn is-remove"
+														onClick={ () =>
+															handleRemoveImage(
+																index
+															)
+														}
+														aria-label={ __(
+															'Remove image',
+															'elementary-fse-carousel'
+														) }
+													>
+														&times;
+													</button>
+												</div>
+											</div>
+										);
+									} ) }
+								</div>
+							) }
+						</BaseControl>
+					) : (
+						<>
+							<SelectControl
+								label={ __(
+									'Source Page',
+									'elementary-fse-carousel'
+								) }
+								value={ String( sourcePageId || 0 ) }
+								options={ pageSelectOptions }
+								onChange={ ( value ) =>
+									setAttributes( {
+										sourcePageId: Number( value ) || 0,
+									} )
+								}
+							/>
+							<TextControl
+								label={ __(
+									'Target HTML Anchor',
+									'elementary-fse-carousel'
+								) }
+								value={ sourceAnchor || '' }
+								onChange={ ( value ) =>
+									setAttributes( {
+										sourceAnchor: normalizeAnchor( value ),
+									} )
+								}
+								placeholder={ __(
+									'Optional anchor (e.g. featured-gallery)',
+									'elementary-fse-carousel'
+								) }
+								help={ __(
+									'Leave empty to pull from all matching gallery blocks on the selected page.',
+									'elementary-fse-carousel'
+								) }
+							/>
+							<RangeControl
+								label={ __(
+									'Item Limit',
+									'elementary-fse-carousel'
+								) }
+								value={ itemLimit ?? 20 }
+								onChange={ ( value ) =>
+									setAttributes( {
+										itemLimit: value ?? 20,
+									} )
+								}
+								min={ 0 }
+								max={ 100 }
+								step={ 1 }
+								help={ __(
+									'Maximum images to display (0 = all). Default is 20.',
+									'elementary-fse-carousel'
+								) }
+							/>
+							<SelectControl
+								label={ __(
+									'Item Order',
+									'elementary-fse-carousel'
+								) }
+								value={ itemOrder || 'random' }
+								options={ ITEM_ORDER_OPTIONS }
+								onChange={ ( value ) =>
+									setAttributes( { itemOrder: value } )
+								}
+							/>
+						</>
+					) }
+
+					<SelectControl
+						label={ __( 'Image Size', 'elementary-fse-carousel' ) }
+						value={ imageSize }
+						options={ imageSizeOptions }
+						onChange={ ( value ) =>
+							setAttributes( { imageSize: value } )
+						}
+					/>
+					<SelectControl
+						label={
+							<ResponsiveLabel
+								label={ __(
+									'Aspect Ratio',
+									'elementary-fse-carousel'
+								) }
+								activeDevice={ activeDevice }
+								onSelectDevice={ setPreviewDevice }
+							/>
+						}
+						value={ activeAspectRatio }
+						options={ ASPECT_RATIO_OPTIONS }
+						onChange={ ( value ) => setDeviceAspectRatio( value ) }
+					/>
+					<SelectControl
+						label={ __( 'Object Fit', 'elementary-fse-carousel' ) }
+						value={ objectFit }
+						options={ OBJECT_FIT_OPTIONS }
+						disabled={ ! activeRatioIsFixed }
+						help={
+							! activeRatioIsFixed
+								? __(
+										'Available when a fixed aspect ratio is selected on the active device.',
+										'elementary-fse-carousel'
+								  )
+								: undefined
+						}
+						onChange={ ( value ) =>
+							setAttributes( { objectFit: value } )
+						}
+					/>
+				</PanelBody>
+
+				<PanelBody
+					title={ __( 'Layout', 'elementary-fse-carousel' ) }
+					initialOpen={ true }
+				>
+					<SelectControl
+						label={ __(
+							'Display Mode',
+							'elementary-fse-carousel'
+						) }
+						value={ displayMode }
+						options={ DISPLAY_MODE_OPTIONS }
+						onChange={ ( value ) =>
+							setAttributes( { displayMode: value } )
+						}
+					/>
+
+					{ isGalleryMode ? (
+						<>
+							<RangeControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Columns',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								value={ activeColumns }
+								onChange={ ( value ) =>
+									setResponsiveValue( 'columns', value )
+								}
+								min={ 1 }
+								max={ 8 }
+								step={ 1 }
+							/>
+							<ToggleControl
+								label={ __(
+									'Enable Lightbox',
+									'elementary-fse-carousel'
+								) }
+								help={ __(
+									'Opens full-resolution images in a keyboard and touch-enabled fullscreen viewer.',
+									'elementary-fse-carousel'
+								) }
+								checked={ Boolean( enableLightbox ) }
+								onChange={ ( value ) =>
+									setAttributes( { enableLightbox: value } )
+								}
+							/>
+							{ enableLightbox && (
+								<ToggleControl
+									label={ __(
+										'Show Image Counter',
+										'elementary-fse-carousel'
+									) }
+									checked={ showLightboxCounter !== false }
+									onChange={ ( value ) =>
+										setAttributes( {
+											showLightboxCounter: value,
+										} )
+									}
+								/>
+							) }
+						</>
+					) : (
+						<>
+							<RangeControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Slides Per View',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								value={ activeSlidesPerView }
+								onChange={ ( value ) =>
+									setResponsiveValue( 'slidesPerView', value )
+								}
+								min={ 1 }
+								max={ 8 }
+								step={ 1 }
+							/>
+							<RangeControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Slides Per Group',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								value={ activeSlidesPerGroup }
+								onChange={ ( value ) =>
+									setResponsiveValue(
+										'slidesPerGroup',
+										value
+									)
+								}
+								min={ 1 }
+								max={ 8 }
+								step={ 1 }
+							/>
+						</>
+					) }
+				</PanelBody>
+
+				{ ! isGalleryMode && (
+					<>
+						<PanelBody
+							title={ __(
+								'Carousel Behavior',
+								'elementary-fse-carousel'
+							) }
+							initialOpen={ false }
+						>
+							{ imageCount > 0 && ! canSlideActive && (
+								<Notice
+									status="info"
+									isDismissible={ false }
+									className="efc-panel-notice"
+								>
+									{ __(
+										'Infinite loop and navigation arrows are automatically paused on this breakpoint because total images do not exceed Slides Per View.',
+										'elementary-fse-carousel'
+									) }
+								</Notice>
+							) }
+							<ToggleControl
+								label={ __(
+									'Infinite Loop',
+									'elementary-fse-carousel'
+								) }
+								checked={ infiniteLoop }
+								onChange={ ( value ) =>
+									setAttributes( { infiniteLoop: value } )
+								}
+							/>
+							<ToggleControl
+								label={ __(
+									'Autoplay',
+									'elementary-fse-carousel'
+								) }
+								checked={ autoplay }
+								onChange={ ( value ) =>
+									setAttributes( { autoplay: value } )
+								}
+							/>
+							<RangeControl
+								label={ __(
+									'Autoplay Delay (ms)',
+									'elementary-fse-carousel'
+								) }
+								value={ autoplayDelay }
+								onChange={ ( value ) =>
+									setAttributes( { autoplayDelay: value } )
+								}
+								min={ 1000 }
+								max={ 15000 }
+								step={ 100 }
+								disabled={ ! autoplay }
+							/>
+							<RangeControl
+								label={ __(
+									'Transition Speed (ms)',
+									'elementary-fse-carousel'
+								) }
+								value={ transitionSpeed }
+								onChange={ ( value ) =>
+									setAttributes( { transitionSpeed: value } )
+								}
+								min={ 100 }
+								max={ 2000 }
+								step={ 50 }
+							/>
+							<ToggleControl
+								label={ __(
+									'Pause on Hover',
+									'elementary-fse-carousel'
+								) }
+								checked={ pauseOnHover }
+								onChange={ ( value ) =>
+									setAttributes( { pauseOnHover: value } )
+								}
+								disabled={ ! autoplay }
+							/>
+						</PanelBody>
+
+						<PanelBody
+							title={ __(
+								'Navigation & Pagination Visibility',
+								'elementary-fse-carousel'
+							) }
+							initialOpen={ false }
+						>
+							<ToggleControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Show Arrows',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								checked={ activeShowArrows }
+								onChange={ ( value ) =>
+									setResponsiveValue( 'showArrows', value )
+								}
+							/>
+							<SelectControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Arrow Position',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								value={ activeArrowPosition }
+								options={ ARROW_POSITION_OPTIONS }
+								onChange={ ( value ) =>
+									setResponsiveValue(
+										'arrowPosition',
+										value
+									)
+								}
+								disabled={ ! activeShowArrows }
+							/>
+							<ToggleControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Show Pagination Dots',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								checked={ activeShowDots }
+								onChange={ ( value ) =>
+									setResponsiveValue( 'showDots', value )
+								}
+							/>
+						</PanelBody>
+					</>
+				) }
+
+				<PanelBody
+					title={ __( 'Hover Zoom', 'elementary-fse-carousel' ) }
+					initialOpen={ false }
+				>
+					<ToggleControl
+						label={ __(
+							'Enable Hover Zoom',
+							'elementary-fse-carousel'
+						) }
+						checked={ enableHoverZoom }
+						onChange={ ( value ) =>
+							setAttributes( { enableHoverZoom: value } )
+						}
+					/>
+					<RangeControl
+						label={ __( 'Zoom Scale', 'elementary-fse-carousel' ) }
+						value={ zoomScale }
+						onChange={ ( value ) =>
+							setAttributes( { zoomScale: value } )
+						}
+						min={ 1.01 }
+						max={ 1.3 }
+						step={ 0.01 }
+						disabled={ ! enableHoverZoom }
+					/>
+					<RangeControl
+						label={ __(
+							'Zoom Transition Duration (ms)',
+							'elementary-fse-carousel'
+						) }
+						value={ zoomDuration }
+						onChange={ ( value ) =>
+							setAttributes( { zoomDuration: value } )
+						}
+						min={ 100 }
+						max={ 1000 }
+						step={ 50 }
+						disabled={ ! enableHoverZoom }
+					/>
+				</PanelBody>
+			</InspectorControls>
+
+			{ /* Style Tab (Styles) */ }
+			<InspectorControls group="styles">
+				<PanelBody
+					title={ __( 'Cards & Spacing', 'elementary-fse-carousel' ) }
+					initialOpen={ true }
+				>
+					<RangeControl
+						label={
+							<ResponsiveLabel
+								label={ __( 'Gap', 'elementary-fse-carousel' ) }
+								activeDevice={ activeDevice }
+								onSelectDevice={ setPreviewDevice }
+							/>
+						}
+						value={ getResponsiveValue( 'slideGap' ) }
+						onChange={ ( value ) =>
+							setResponsiveValue( 'slideGap', value )
+						}
+						min={ 0 }
+						max={ 80 }
+						step={ 1 }
+					/>
+					<RangeControl
+						label={ __(
+							'Image Border Radius',
+							'elementary-fse-carousel'
+						) }
+						value={ imageBorderRadius }
+						onChange={ ( value ) =>
+							setAttributes( { imageBorderRadius: value } )
+						}
+						min={ 0 }
+						max={ 64 }
+						step={ 1 }
+					/>
+				</PanelBody>
+
+				{ ! isGalleryMode && (
+					<>
+						<PanelBody
+							title={ __(
+								'Arrows Style',
+								'elementary-fse-carousel'
+							) }
+							initialOpen={ false }
+						>
+							<RangeControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Arrow Button Size',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								value={ getResponsiveValue( 'arrowButtonSize' ) }
+								onChange={ ( value ) =>
+									setResponsiveValue(
+										'arrowButtonSize',
+										value
+									)
+								}
+								min={ 24 }
+								max={ 72 }
+								step={ 1 }
+							/>
+							<RangeControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Arrow Icon Size',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								value={ getResponsiveValue( 'arrowIconSize' ) }
+								onChange={ ( value ) =>
+									setResponsiveValue(
+										'arrowIconSize',
+										value
+									)
+								}
+								min={ 12 }
+								max={ 40 }
+								step={ 1 }
+							/>
+							<RangeControl
+								label={ __(
+									'Arrow Icon Stroke Width',
+									'elementary-fse-carousel'
+								) }
+								value={ effectiveStrokeWidth }
+								onChange={ ( value ) =>
+									setAttributes( {
+										arrowIconStrokeWidth: value ?? 2,
+									} )
+								}
+								min={ 0.5 }
+								max={ 4 }
+								step={ 0.25 }
+							/>
+							<RangeControl
+								label={
+									<ResponsiveLabel
+										label={ __(
+											'Arrow Edge Offset',
+											'elementary-fse-carousel'
+										) }
+										activeDevice={ activeDevice }
+										onSelectDevice={ setPreviewDevice }
+									/>
+								}
+								value={ getResponsiveValue( 'arrowEdgeOffset' ) }
+								onChange={ ( value ) =>
+									setResponsiveValue(
+										'arrowEdgeOffset',
+										value
+									)
+								}
+								min={ 0 }
+								max={ 48 }
+								step={ 1 }
+							/>
+							<div className="efc-state-tabs">
+								<ButtonGroup>
+									<Button
+										variant={
+											arrowColorTab === 'normal'
+												? 'primary'
+												: 'secondary'
+										}
+										onClick={ () =>
+											setArrowColorTab( 'normal' )
+										}
+									>
+										{ __(
+											'Normal',
+											'elementary-fse-carousel'
+										) }
+									</Button>
+									<Button
+										variant={
+											arrowColorTab === 'hover'
+												? 'primary'
+												: 'secondary'
+										}
+										onClick={ () =>
+											setArrowColorTab( 'hover' )
+										}
+									>
+										{ __(
+											'Hover',
+											'elementary-fse-carousel'
+										) }
+									</Button>
+								</ButtonGroup>
+							</div>
+							{ arrowColorTab === 'normal' ? (
+								<div className="efc-color-group">
+									<ThemeColorControl
+										label={ __(
+											'Icon Color',
+											'elementary-fse-carousel'
+										) }
+										value={ arrowIconColor }
+										defaultValue="#111111"
+										palettes={ editorColorPalettes }
+										onChange={ ( value ) =>
+											setAttributes( {
+												arrowIconColor: value,
+											} )
+										}
+									/>
+									<ThemeColorControl
+										label={ __(
+											'Background Color',
+											'elementary-fse-carousel'
+										) }
+										value={ arrowBgColor }
+										defaultValue="#FFFFFF"
+										palettes={ editorColorPalettes }
+										onChange={ ( value ) =>
+											setAttributes( {
+												arrowBgColor: value,
+											} )
+										}
+									/>
+									<ThemeColorControl
+										label={ __(
+											'Border Color',
+											'elementary-fse-carousel'
+										) }
+										value={ arrowBorderColor }
+										defaultValue="#E5E7EB"
+										palettes={ editorColorPalettes }
+										onChange={ ( value ) =>
+											setAttributes( {
+												arrowBorderColor: value,
+											} )
+										}
+									/>
+								</div>
+							) : (
+								<div className="efc-color-group">
+									<ThemeColorControl
+										label={ __(
+											'Icon Color',
+											'elementary-fse-carousel'
+										) }
+										value={ arrowIconHoverColor }
+										defaultValue="#FFFFFF"
+										palettes={ editorColorPalettes }
+										onChange={ ( value ) =>
+											setAttributes( {
+												arrowIconHoverColor: value,
+											} )
+										}
+									/>
+									<ThemeColorControl
+										label={ __(
+											'Background Color',
+											'elementary-fse-carousel'
+										) }
+										value={ arrowBgHoverColor }
+										defaultValue="#111111"
+										palettes={ editorColorPalettes }
+										onChange={ ( value ) =>
+											setAttributes( {
+												arrowBgHoverColor: value,
+											} )
+										}
+									/>
+									<ThemeColorControl
+										label={ __(
+											'Border Color',
+											'elementary-fse-carousel'
+										) }
+										value={ arrowBorderHoverColor }
+										defaultValue="#111111"
+										palettes={ editorColorPalettes }
+										onChange={ ( value ) =>
+											setAttributes( {
+												arrowBorderHoverColor: value,
+											} )
+										}
+									/>
+								</div>
+							) }
+							<RangeControl
+								label={ __(
+									'Border Width',
+									'elementary-fse-carousel'
+								) }
+								value={ arrowBorderWidth }
+								onChange={ ( value ) =>
+									setAttributes( { arrowBorderWidth: value } )
+								}
+								min={ 0 }
+								max={ 6 }
+								step={ 1 }
+							/>
+							<RangeControl
+								label={ __(
+									'Border Radius',
+									'elementary-fse-carousel'
+								) }
+								value={ arrowBorderRadius }
+								onChange={ ( value ) =>
+									setAttributes( {
+										arrowBorderRadius: value,
+									} )
+								}
+								min={ 0 }
+								max={ 50 }
+								step={ 1 }
+							/>
+						</PanelBody>
+
+						<PanelBody
+							title={ __(
+								'Pagination Dots Style',
+								'elementary-fse-carousel'
+							) }
+							initialOpen={ false }
+						>
+							<RangeControl
+								label={ __(
+									'Dot Size',
+									'elementary-fse-carousel'
+								) }
+								value={ dotSize }
+								onChange={ ( value ) =>
+									setAttributes( { dotSize: value } )
+								}
+								min={ 4 }
+								max={ 20 }
+								step={ 1 }
+							/>
+							<RangeControl
+								label={ __(
+									'Dot Spacing',
+									'elementary-fse-carousel'
+								) }
+								value={ dotSpacing }
+								onChange={ ( value ) =>
+									setAttributes( { dotSpacing: value } )
+								}
+								min={ 2 }
+								max={ 24 }
+								step={ 1 }
+							/>
+							<RangeControl
+								label={ __(
+									'Top Spacing',
+									'elementary-fse-carousel'
+								) }
+								value={ dotTopSpacing }
+								onChange={ ( value ) =>
+									setAttributes( { dotTopSpacing: value } )
+								}
+								min={ 0 }
+								max={ 48 }
+								step={ 1 }
+							/>
+							<div className="efc-color-group">
+								<ThemeColorControl
+									label={ __(
+										'Inactive Color',
+										'elementary-fse-carousel'
+									) }
+									value={ dotInactiveColor }
+									defaultValue="#D1D5DB"
+									palettes={ editorColorPalettes }
+									onChange={ ( value ) =>
+										setAttributes( {
+											dotInactiveColor: value,
+										} )
+									}
+								/>
+								<ThemeColorControl
+									label={ __(
+										'Active Color',
+										'elementary-fse-carousel'
+									) }
+									value={ dotActiveColor }
+									defaultValue="#111111"
+									palettes={ editorColorPalettes }
+									onChange={ ( value ) =>
+										setAttributes( {
+											dotActiveColor: value,
+										} )
+									}
+								/>
+							</div>
+						</PanelBody>
+					</>
+				) }
+			</InspectorControls>
+
+			{ /* Live Block Canvas */ }
+			<div { ...blockProps }>
+				{ imageCount === 0 ? (
+					isFromPage ? (
+						<Notice
+							status={ sourceNotice?.status || 'info' }
+							isDismissible={ false }
+							className="efc-source-notice"
+						>
+							{ sourceNotice?.message ||
+								__(
+									'No images available from the selected page.',
+									'elementary-fse-carousel'
+								) }
+						</Notice>
+					) : (
+						<MediaPlaceholder
+							onSelect={ handleSelectGallery }
+							allowedTypes={ [ 'image' ] }
+							multiple
+							labels={ {
+								title: __(
+									'Elementary Gallery',
+									'elementary-fse-carousel'
+								),
+								instructions: __(
+									'Select images from the Media Library to create your responsive gallery.',
+									'elementary-fse-carousel'
+								),
+							} }
+						/>
+					)
+				) : isGalleryMode ? (
+					<div className="efc-gallery-shell">
+						<div className="efc-gallery-track">
+							{ displayedImages.map( ( img, index ) => {
+								const mediaRecord = mediaMap[ img.id ];
+								const resolvedUrl = resolveImageUrl(
+									img,
+									imageSize,
+									mediaRecord
+								);
+								const resolvedAlt =
+									mediaRecord?.alt_text ?? img.alt ?? '';
+								return (
+									<div
+										key={ `${ img.id || 'item' }-${ index }` }
+										className="efc-gallery-item"
+									>
+										<div className="efc-card">
+											<img
+												src={ resolvedUrl }
+												alt={ resolvedAlt }
+												className="efc-card__image"
+												draggable="false"
+											/>
+										</div>
+									</div>
+								);
+							} ) }
+						</div>
+					</div>
+				) : (
+					<div className="efc-carousel-shell">
+						<div className="efc-carousel-stage">
+							<div className="efc-carousel-viewport">
+								<div className="efc-editor-track">
+									{ displayedImages.map( ( img, index ) => {
+										const mediaRecord = mediaMap[ img.id ];
+										const resolvedUrl = resolveImageUrl(
+											img,
+											imageSize,
+											mediaRecord
+										);
+										const resolvedAlt =
+											mediaRecord?.alt_text ??
+											img.alt ??
+											'';
+										return (
+											<div
+												key={ `${ img.id || 'item' }-${ index }` }
+												className="efc-slide"
+											>
+												<div className="efc-card">
+													<img
+														src={ resolvedUrl }
+														alt={ resolvedAlt }
+														className="efc-card__image"
+														draggable="false"
+													/>
+												</div>
+											</div>
+										);
+									} ) }
+								</div>
+							</div>
+							{ effectiveArrowsActive && (
+								<>
+									<button
+										type="button"
+										className="efc-arrow efc-arrow--prev"
+										onClick={ handlePrevSlide }
+										aria-label={ __(
+											'Previous slide',
+											'elementary-fse-carousel'
+										) }
+									>
+										<svg
+											viewBox="0 0 24 24"
+											fill="none"
+											xmlns="http://www.w3.org/2000/svg"
+											aria-hidden="true"
+										>
+											<path
+												d="M15 18L9 12L15 6"
+												stroke="currentColor"
+												strokeWidth={
+													effectiveStrokeWidth
+												}
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</button>
+									<button
+										type="button"
+										className="efc-arrow efc-arrow--next"
+										onClick={ handleNextSlide }
+										aria-label={ __(
+											'Next slide',
+											'elementary-fse-carousel'
+										) }
+									>
+										<svg
+											viewBox="0 0 24 24"
+											fill="none"
+											xmlns="http://www.w3.org/2000/svg"
+											aria-hidden="true"
+										>
+											<path
+												d="M9 6L15 12L9 18"
+												stroke="currentColor"
+												strokeWidth={
+													effectiveStrokeWidth
+												}
+												strokeLinecap="round"
+												strokeLinejoin="round"
+											/>
+										</svg>
+									</button>
+								</>
+							) }
+						</div>
+						{ effectiveDotsActive && pageSnapIndices.length > 1 && (
+							<div
+								className="efc-pagination"
+								role="tablist"
+								aria-label={ __(
+									'Carousel pagination',
+									'elementary-fse-carousel'
+								) }
+							>
+								{ pageSnapIndices.map(
+									( snapIdx, bulletIndex ) => {
+										const isActive =
+											previewIndex === snapIdx;
+										return (
+											<button
+												key={ snapIdx }
+												type="button"
+												className={ `efc-dot${
+													isActive ? ' is-active' : ''
+												}` }
+												onClick={ () =>
+													setPreviewIndex( snapIdx )
+												}
+												aria-label={ sprintf(
+													/* translators: %d: Slide group number. */
+													__(
+														'Go to slide %d',
+														'elementary-fse-carousel'
+													),
+													bulletIndex + 1
+												) }
+												aria-selected={ isActive }
+											/>
+										);
+									}
+								) }
+							</div>
+						) }
+					</div>
+				) }
+			</div>
+		</>
+	);
+}
