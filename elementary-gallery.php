@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       Elementary Gallery – Carousel, Mosaic & Lightbox for WordPress FSE
+ * Plugin Name:       Elementary Gallery – Carousel, Mosaic & Lightbox for FSE
  * Plugin URI:        https://elementary.com.tr
  * Description:       Lightweight, FSE-native responsive image carousel, mosaic/grid gallery and lightbox block for Gutenberg.
  * Version:           2.1.0
