@@ -1,8 +1,8 @@
-=== Elementary Gallery – Carousel, Mosaic & Lightbox ===
+=== Elementary Gallery – Carousel, Mosaic & Lightbox for FSE ===
 Contributors: elementaryagency
 Tags: gallery, carousel, slider, lightbox, fse
 Requires at least: 6.4
-Tested up to: 7.1.5
+Tested up to: 7.1
 Requires PHP: 7.4
 Stable tag: 2.1.0
 License: GPLv2 or later
