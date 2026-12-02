@@ -289,27 +289,27 @@ function buildEditorColorPalettes( blockEditorSettings ) {
 
 	const essentialDefaults = [
 		{
-			name: __( 'Transparent', 'elementary-fse-carousel' ),
+			name: __( 'Transparent', 'elementary-gallery' ),
 			color: 'transparent',
 		},
 		{
-			name: __( 'White', 'elementary-fse-carousel' ),
+			name: __( 'White', 'elementary-gallery' ),
 			color: '#FFFFFF',
 		},
 		{
-			name: __( 'Light Gray', 'elementary-fse-carousel' ),
+			name: __( 'Light Gray', 'elementary-gallery' ),
 			color: '#E5E7EB',
 		},
 		{
-			name: __( 'Medium Gray', 'elementary-fse-carousel' ),
+			name: __( 'Medium Gray', 'elementary-gallery' ),
 			color: '#9CA3AF',
 		},
 		{
-			name: __( 'Dark Gray', 'elementary-fse-carousel' ),
+			name: __( 'Dark Gray', 'elementary-gallery' ),
 			color: '#374151',
 		},
 		{
-			name: __( 'Black', 'elementary-fse-carousel' ),
+			name: __( 'Black', 'elementary-gallery' ),
 			color: '#000000',
 		},
 	];
@@ -329,18 +329,18 @@ function buildEditorColorPalettes( blockEditorSettings ) {
 	const groups = [];
 	if ( themePalette.length > 0 ) {
 		groups.push( {
-			name: __( 'Theme', 'elementary-fse-carousel' ),
+			name: __( 'Theme', 'elementary-gallery' ),
 			colors: themePalette,
 		} );
 	}
 	if ( customPalette.length > 0 ) {
 		groups.push( {
-			name: __( 'Custom', 'elementary-fse-carousel' ),
+			name: __( 'Custom', 'elementary-gallery' ),
 			colors: customPalette,
 		} );
 	}
 	groups.push( {
-		name: __( 'Default', 'elementary-fse-carousel' ),
+		name: __( 'Default', 'elementary-gallery' ),
 		colors: mergedDefaults,
 	} );
 
@@ -412,7 +412,7 @@ function ResponsiveLabel( { label, activeDevice, onSelectDevice } ) {
 				role="group"
 				aria-label={ __(
 					'Responsive device selector',
-					'elementary-fse-carousel'
+					'elementary-gallery'
 				) }
 			>
 				{ DEVICES.map( ( device ) => {
@@ -429,7 +429,7 @@ function ResponsiveLabel( { label, activeDevice, onSelectDevice } ) {
 								/* translators: %s: Device name (Desktop, Tablet, Mobile). */
 								__(
 									'Switch to %s view',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								),
 								device.label
 							) }
@@ -437,7 +437,7 @@ function ResponsiveLabel( { label, activeDevice, onSelectDevice } ) {
 								/* translators: %s: Device name (Desktop, Tablet, Mobile). */
 								__(
 									'Switch to %s view',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								),
 								device.label
 							) }
@@ -474,7 +474,7 @@ function ThemeColorControl( {
 } ) {
 	const transparentActive = isTransparentColor( value );
 	const displayValue = transparentActive
-		? __( 'Transparent', 'elementary-fse-carousel' )
+		? __( 'Transparent', 'elementary-gallery' )
 		: value;
 
 	return (
@@ -492,7 +492,7 @@ function ThemeColorControl( {
 						aria-expanded={ isOpen }
 						aria-label={ sprintf(
 							/* translators: %s: Color setting label. */
-							__( 'Select %s', 'elementary-fse-carousel' ),
+							__( 'Select %s', 'elementary-gallery' ),
 							label
 						) }
 					>
@@ -522,7 +522,7 @@ function ThemeColorControl( {
 								>
 									{ __(
 										'Transparent',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 									) }
 								</Button>
 								<Button
@@ -530,7 +530,7 @@ function ThemeColorControl( {
 									size="small"
 									onClick={ () => onChange( defaultValue ) }
 								>
-									{ __( 'Reset', 'elementary-fse-carousel' ) }
+									{ __( 'Reset', 'elementary-gallery' ) }
 								</Button>
 							</div>
 						</div>
@@ -762,7 +762,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					status: 'info',
 					message: __(
 						'Select a source page to preview images dynamically.',
-						'elementary-fse-carousel'
+						'elementary-gallery'
 					),
 				},
 			};
@@ -775,7 +775,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					status: 'info',
 					message: __(
 						'Loading source page content…',
-						'elementary-fse-carousel'
+						'elementary-gallery'
 					),
 				},
 			};
@@ -791,7 +791,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					status: 'warning',
 					message: __(
 						'The selected source page is unavailable or not published.',
-						'elementary-fse-carousel'
+						'elementary-gallery'
 					),
 				},
 			};
@@ -810,7 +810,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					status: 'warning',
 					message: __(
 						'No matching gallery block or images were found on the selected page.',
-						'elementary-fse-carousel'
+						'elementary-gallery'
 					),
 				},
 			};
@@ -848,13 +848,13 @@ export default function Edit( { attributes, setAttributes } ) {
 									/* translators: %s: Normalized HTML anchor. */
 									__(
 										'No manual gallery block with anchor "%s" was found on the selected page.',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 									),
 									normalizedAnchor
 							  )
 							: __(
 									'No matching manual gallery block with images was found on the selected page.',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 							  ),
 				},
 			};
@@ -920,7 +920,7 @@ export default function Edit( { attributes, setAttributes } ) {
 			{
 				label: __(
 					'— Select a page —',
-					'elementary-fse-carousel'
+					'elementary-gallery'
 				),
 				value: '0',
 			},
@@ -931,7 +931,7 @@ export default function Edit( { attributes, setAttributes } ) {
 				page?.title?.raw ||
 				sprintf(
 					/* translators: %d: Page ID. */
-					__( 'Page #%d', 'elementary-fse-carousel' ),
+					__( 'Page #%d', 'elementary-gallery' ),
 					page.id
 				);
 			options.push( {
@@ -1303,12 +1303,12 @@ export default function Edit( { attributes, setAttributes } ) {
 										onClick={ open }
 										label={ __(
 											'Edit Gallery',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 									>
 										{ __(
 											'Edit Gallery',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 									</ToolbarButton>
 								) }
@@ -1321,13 +1321,13 @@ export default function Edit( { attributes, setAttributes } ) {
 			{ /* General Tab (Settings) */ }
 			<InspectorControls>
 				<PanelBody
-					title={ __( 'Gallery Media', 'elementary-fse-carousel' ) }
+					title={ __( 'Gallery Media', 'elementary-gallery' ) }
 					initialOpen={ true }
 				>
 					<SelectControl
 						label={ __(
 							'Image Source',
-							'elementary-fse-carousel'
+							'elementary-gallery'
 						) }
 						value={ imageSource }
 						options={ IMAGE_SOURCE_OPTIONS }
@@ -1340,11 +1340,11 @@ export default function Edit( { attributes, setAttributes } ) {
 						<BaseControl
 							label={ __(
 								'Gallery Images',
-								'elementary-fse-carousel'
+								'elementary-gallery'
 							) }
 							help={ __(
 								'Drag and drop thumbnails below to reorder slides.',
-								'elementary-fse-carousel'
+								'elementary-gallery'
 							) }
 						>
 							<MediaUploadCheck>
@@ -1365,11 +1365,11 @@ export default function Edit( { attributes, setAttributes } ) {
 												{ manualImageCount > 0
 													? __(
 															'Edit Gallery',
-															'elementary-fse-carousel'
+															'elementary-gallery'
 													  )
 													: __(
 															'Select Images',
-															'elementary-fse-carousel'
+															'elementary-gallery'
 													  ) }
 											</Button>
 										) }
@@ -1386,7 +1386,7 @@ export default function Edit( { attributes, setAttributes } ) {
 												>
 													{ __(
 														'Add More',
-														'elementary-fse-carousel'
+														'elementary-gallery'
 													) }
 												</Button>
 											) }
@@ -1400,7 +1400,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									role="list"
 									aria-label={ __(
 										'Selected gallery images',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 									) }
 								>
 									{ images.map( ( img, index ) => {
@@ -1461,7 +1461,7 @@ export default function Edit( { attributes, setAttributes } ) {
 														disabled={ index === 0 }
 														aria-label={ __(
 															'Move image backward',
-															'elementary-fse-carousel'
+															'elementary-gallery'
 														) }
 													>
 														&lsaquo;
@@ -1481,7 +1481,7 @@ export default function Edit( { attributes, setAttributes } ) {
 														}
 														aria-label={ __(
 															'Move image forward',
-															'elementary-fse-carousel'
+															'elementary-gallery'
 														) }
 													>
 														&rsaquo;
@@ -1496,7 +1496,7 @@ export default function Edit( { attributes, setAttributes } ) {
 														}
 														aria-label={ __(
 															'Remove image',
-															'elementary-fse-carousel'
+															'elementary-gallery'
 														) }
 													>
 														&times;
@@ -1513,7 +1513,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<SelectControl
 								label={ __(
 									'Source Page',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ String( sourcePageId || 0 ) }
 								options={ pageSelectOptions }
@@ -1526,7 +1526,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<TextControl
 								label={ __(
 									'Target HTML Anchor',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ sourceAnchor || '' }
 								onChange={ ( value ) =>
@@ -1536,17 +1536,17 @@ export default function Edit( { attributes, setAttributes } ) {
 								}
 								placeholder={ __(
 									'Optional anchor (e.g. featured-gallery)',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								help={ __(
 									'Leave empty to pull from all matching gallery blocks on the selected page.',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 							/>
 							<RangeControl
 								label={ __(
 									'Item Limit',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ itemLimit ?? 20 }
 								onChange={ ( value ) =>
@@ -1559,13 +1559,13 @@ export default function Edit( { attributes, setAttributes } ) {
 								step={ 1 }
 								help={ __(
 									'Maximum images to display (0 = all). Default is 20.',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 							/>
 							<SelectControl
 								label={ __(
 									'Item Order',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ itemOrder || 'random' }
 								options={ ITEM_ORDER_OPTIONS }
@@ -1577,7 +1577,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					) }
 
 					<SelectControl
-						label={ __( 'Image Size', 'elementary-fse-carousel' ) }
+						label={ __( 'Image Size', 'elementary-gallery' ) }
 						value={ imageSize }
 						options={ imageSizeOptions }
 						onChange={ ( value ) =>
@@ -1589,7 +1589,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<ResponsiveLabel
 								label={ __(
 									'Aspect Ratio',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								activeDevice={ activeDevice }
 								onSelectDevice={ setPreviewDevice }
@@ -1600,7 +1600,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						onChange={ ( value ) => setDeviceAspectRatio( value ) }
 					/>
 					<SelectControl
-						label={ __( 'Object Fit', 'elementary-fse-carousel' ) }
+						label={ __( 'Object Fit', 'elementary-gallery' ) }
 						value={ objectFit }
 						options={ OBJECT_FIT_OPTIONS }
 						disabled={ ! activeRatioIsFixed }
@@ -1608,7 +1608,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							! activeRatioIsFixed
 								? __(
 										'Available when a fixed aspect ratio is selected on the active device.',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 								  )
 								: undefined
 						}
@@ -1619,13 +1619,13 @@ export default function Edit( { attributes, setAttributes } ) {
 				</PanelBody>
 
 				<PanelBody
-					title={ __( 'Layout', 'elementary-fse-carousel' ) }
+					title={ __( 'Layout', 'elementary-gallery' ) }
 					initialOpen={ true }
 				>
 					<SelectControl
 						label={ __(
 							'Display Mode',
-							'elementary-fse-carousel'
+							'elementary-gallery'
 						) }
 						value={ displayMode }
 						options={ DISPLAY_MODE_OPTIONS }
@@ -1641,7 +1641,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Columns',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -1658,11 +1658,11 @@ export default function Edit( { attributes, setAttributes } ) {
 							<ToggleControl
 								label={ __(
 									'Enable Lightbox',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								help={ __(
 									'Opens full-resolution images in a keyboard and touch-enabled fullscreen viewer.',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								checked={ Boolean( enableLightbox ) }
 								onChange={ ( value ) =>
@@ -1673,7 +1673,7 @@ export default function Edit( { attributes, setAttributes } ) {
 								<ToggleControl
 									label={ __(
 										'Show Image Counter',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 									) }
 									checked={ showLightboxCounter !== false }
 									onChange={ ( value ) =>
@@ -1691,7 +1691,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Slides Per View',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -1710,7 +1710,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Slides Per Group',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -1736,7 +1736,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						<PanelBody
 							title={ __(
 								'Carousel Behavior',
-								'elementary-fse-carousel'
+								'elementary-gallery'
 							) }
 							initialOpen={ false }
 						>
@@ -1748,14 +1748,14 @@ export default function Edit( { attributes, setAttributes } ) {
 								>
 									{ __(
 										'Infinite loop and navigation arrows are automatically paused on this breakpoint because total images do not exceed Slides Per View.',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 									) }
 								</Notice>
 							) }
 							<ToggleControl
 								label={ __(
 									'Infinite Loop',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								checked={ infiniteLoop }
 								onChange={ ( value ) =>
@@ -1765,7 +1765,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<ToggleControl
 								label={ __(
 									'Autoplay',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								checked={ autoplay }
 								onChange={ ( value ) =>
@@ -1775,7 +1775,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<RangeControl
 								label={ __(
 									'Autoplay Delay (ms)',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ autoplayDelay }
 								onChange={ ( value ) =>
@@ -1789,7 +1789,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<RangeControl
 								label={ __(
 									'Transition Speed (ms)',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ transitionSpeed }
 								onChange={ ( value ) =>
@@ -1802,7 +1802,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<ToggleControl
 								label={ __(
 									'Pause on Hover',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								checked={ pauseOnHover }
 								onChange={ ( value ) =>
@@ -1815,7 +1815,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						<PanelBody
 							title={ __(
 								'Navigation & Pagination Visibility',
-								'elementary-fse-carousel'
+								'elementary-gallery'
 							) }
 							initialOpen={ false }
 						>
@@ -1824,7 +1824,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Show Arrows',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -1840,7 +1840,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Arrow Position',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -1861,7 +1861,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Show Pagination Dots',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -1877,13 +1877,13 @@ export default function Edit( { attributes, setAttributes } ) {
 				) }
 
 				<PanelBody
-					title={ __( 'Hover Zoom', 'elementary-fse-carousel' ) }
+					title={ __( 'Hover Zoom', 'elementary-gallery' ) }
 					initialOpen={ false }
 				>
 					<ToggleControl
 						label={ __(
 							'Enable Hover Zoom',
-							'elementary-fse-carousel'
+							'elementary-gallery'
 						) }
 						checked={ enableHoverZoom }
 						onChange={ ( value ) =>
@@ -1891,7 +1891,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						}
 					/>
 					<RangeControl
-						label={ __( 'Zoom Scale', 'elementary-fse-carousel' ) }
+						label={ __( 'Zoom Scale', 'elementary-gallery' ) }
 						value={ zoomScale }
 						onChange={ ( value ) =>
 							setAttributes( { zoomScale: value } )
@@ -1904,7 +1904,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					<RangeControl
 						label={ __(
 							'Zoom Transition Duration (ms)',
-							'elementary-fse-carousel'
+							'elementary-gallery'
 						) }
 						value={ zoomDuration }
 						onChange={ ( value ) =>
@@ -1921,13 +1921,13 @@ export default function Edit( { attributes, setAttributes } ) {
 			{ /* Style Tab (Styles) */ }
 			<InspectorControls group="styles">
 				<PanelBody
-					title={ __( 'Cards & Spacing', 'elementary-fse-carousel' ) }
+					title={ __( 'Cards & Spacing', 'elementary-gallery' ) }
 					initialOpen={ true }
 				>
 					<RangeControl
 						label={
 							<ResponsiveLabel
-								label={ __( 'Gap', 'elementary-fse-carousel' ) }
+								label={ __( 'Gap', 'elementary-gallery' ) }
 								activeDevice={ activeDevice }
 								onSelectDevice={ setPreviewDevice }
 							/>
@@ -1943,7 +1943,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					<RangeControl
 						label={ __(
 							'Image Border Radius',
-							'elementary-fse-carousel'
+							'elementary-gallery'
 						) }
 						value={ imageBorderRadius }
 						onChange={ ( value ) =>
@@ -1960,7 +1960,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						<PanelBody
 							title={ __(
 								'Arrows Style',
-								'elementary-fse-carousel'
+								'elementary-gallery'
 							) }
 							initialOpen={ false }
 						>
@@ -1969,7 +1969,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Arrow Button Size',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -1991,7 +1991,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Arrow Icon Size',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -2011,7 +2011,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<RangeControl
 								label={ __(
 									'Arrow Icon Stroke Width',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ effectiveStrokeWidth }
 								onChange={ ( value ) =>
@@ -2028,7 +2028,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ResponsiveLabel
 										label={ __(
 											'Arrow Edge Offset',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										activeDevice={ activeDevice }
 										onSelectDevice={ setPreviewDevice }
@@ -2059,7 +2059,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									>
 										{ __(
 											'Normal',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 									</Button>
 									<Button
@@ -2074,7 +2074,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									>
 										{ __(
 											'Hover',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 									</Button>
 								</ButtonGroup>
@@ -2084,7 +2084,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ThemeColorControl
 										label={ __(
 											'Icon Color',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										value={ arrowIconColor }
 										defaultValue="#111111"
@@ -2098,7 +2098,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ThemeColorControl
 										label={ __(
 											'Background Color',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										value={ arrowBgColor }
 										defaultValue="#FFFFFF"
@@ -2112,7 +2112,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ThemeColorControl
 										label={ __(
 											'Border Color',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										value={ arrowBorderColor }
 										defaultValue="#E5E7EB"
@@ -2129,7 +2129,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ThemeColorControl
 										label={ __(
 											'Icon Color',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										value={ arrowIconHoverColor }
 										defaultValue="#FFFFFF"
@@ -2143,7 +2143,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ThemeColorControl
 										label={ __(
 											'Background Color',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										value={ arrowBgHoverColor }
 										defaultValue="#111111"
@@ -2157,7 +2157,7 @@ export default function Edit( { attributes, setAttributes } ) {
 									<ThemeColorControl
 										label={ __(
 											'Border Color',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 										value={ arrowBorderHoverColor }
 										defaultValue="#111111"
@@ -2173,7 +2173,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<RangeControl
 								label={ __(
 									'Border Width',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ arrowBorderWidth }
 								onChange={ ( value ) =>
@@ -2186,7 +2186,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<RangeControl
 								label={ __(
 									'Border Radius',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ arrowBorderRadius }
 								onChange={ ( value ) =>
@@ -2203,14 +2203,14 @@ export default function Edit( { attributes, setAttributes } ) {
 						<PanelBody
 							title={ __(
 								'Pagination Dots Style',
-								'elementary-fse-carousel'
+								'elementary-gallery'
 							) }
 							initialOpen={ false }
 						>
 							<RangeControl
 								label={ __(
 									'Dot Size',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ dotSize }
 								onChange={ ( value ) =>
@@ -2223,7 +2223,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<RangeControl
 								label={ __(
 									'Dot Spacing',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ dotSpacing }
 								onChange={ ( value ) =>
@@ -2236,7 +2236,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							<RangeControl
 								label={ __(
 									'Top Spacing',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 								value={ dotTopSpacing }
 								onChange={ ( value ) =>
@@ -2250,7 +2250,7 @@ export default function Edit( { attributes, setAttributes } ) {
 								<ThemeColorControl
 									label={ __(
 										'Inactive Color',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 									) }
 									value={ dotInactiveColor }
 									defaultValue="#D1D5DB"
@@ -2264,7 +2264,7 @@ export default function Edit( { attributes, setAttributes } ) {
 								<ThemeColorControl
 									label={ __(
 										'Active Color',
-										'elementary-fse-carousel'
+										'elementary-gallery'
 									) }
 									value={ dotActiveColor }
 									defaultValue="#111111"
@@ -2293,7 +2293,7 @@ export default function Edit( { attributes, setAttributes } ) {
 							{ sourceNotice?.message ||
 								__(
 									'No images available from the selected page.',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 						</Notice>
 					) : (
@@ -2304,11 +2304,11 @@ export default function Edit( { attributes, setAttributes } ) {
 							labels={ {
 								title: __(
 									'Elementary Gallery',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								),
 								instructions: __(
 									'Select images from the Media Library to create your responsive gallery.',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								),
 							} }
 						/>
@@ -2385,7 +2385,7 @@ export default function Edit( { attributes, setAttributes } ) {
 										onClick={ handlePrevSlide }
 										aria-label={ __(
 											'Previous slide',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 									>
 										<svg
@@ -2411,7 +2411,7 @@ export default function Edit( { attributes, setAttributes } ) {
 										onClick={ handleNextSlide }
 										aria-label={ __(
 											'Next slide',
-											'elementary-fse-carousel'
+											'elementary-gallery'
 										) }
 									>
 										<svg
@@ -2440,7 +2440,7 @@ export default function Edit( { attributes, setAttributes } ) {
 								role="tablist"
 								aria-label={ __(
 									'Carousel pagination',
-									'elementary-fse-carousel'
+									'elementary-gallery'
 								) }
 							>
 								{ pageSnapIndices.map(
@@ -2461,7 +2461,7 @@ export default function Edit( { attributes, setAttributes } ) {
 													/* translators: %d: Slide group number. */
 													__(
 														'Go to slide %d',
-														'elementary-fse-carousel'
+														'elementary-gallery'
 													),
 													bulletIndex + 1
 												) }

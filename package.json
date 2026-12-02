@@ -1,21 +1,24 @@
 {
-	"name": "elementary-fse-carousel",
+	"name": "elementary-gallery",
 	"version": "2.1.0",
 	"description": "Elementary Gallery – Carousel, Mosaic & Lightbox for WordPress FSE.",
 	"homepage": "https://elementary.com.tr",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/elementary-agency/elementary-gallery.git"
+	},
 	"author": {
 		"name": "Elementary Agency — Ege Güngör",
 		"email": "ege@elementary.com.tr",
 		"url": "https://elementary.com.tr"
 	},
 	"license": "GPL-2.0-or-later",
-	"private": true,
 	"scripts": {
 		"start": "wp-scripts start src/index.js src/view.js src/lightbox.js --webpack-copy-php",
 		"build": "wp-scripts build src/index.js src/view.js src/lightbox.js --webpack-copy-php",
 		"lint:js": "wp-scripts lint-js",
 		"lint:css": "wp-scripts lint-style",
-		"package": "npm run build && rm -rf dist elementary-fse-carousel.zip && mkdir -p dist/elementary-fse-carousel && cp elementary-fse-carousel.php dist/elementary-fse-carousel/ && cp -R build dist/elementary-fse-carousel/ && (cd dist && zip -rq ../elementary-fse-carousel.zip elementary-fse-carousel -x '*.DS_Store') && rm -rf dist"
+		"package": "npm run build && rm -rf dist elementary-gallery.zip && mkdir -p dist/elementary-gallery && cp elementary-gallery.php readme.txt dist/elementary-gallery/ && cp -R build dist/elementary-gallery/ && (cd dist && zip -rq ../elementary-gallery.zip elementary-gallery -x '*.DS_Store') && rm -rf dist"
 	},
 	"dependencies": {
 		"swiper": "^11.2.0"

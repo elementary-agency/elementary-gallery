@@ -9,7 +9,7 @@
  * Author:            Elementary Agency
  * Author URI:        https://elementary.com.tr
  * License:           GPL-2.0-or-later
- * Text Domain:       elementary-fse-carousel
+ * Text Domain:       elementary-gallery
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

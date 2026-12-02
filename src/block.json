@@ -6,7 +6,7 @@
 	"category": "media",
 	"description": "Responsive image carousel, mosaic/grid gallery and lightbox built natively for Full Site Editing.",
 	"keywords": [ "carousel", "gallery", "mosaic", "grid", "lightbox", "slider", "images", "fse" ],
-	"textdomain": "elementary-fse-carousel",
+	"textdomain": "elementary-gallery",
 	"supports": {
 		"align": [ "wide", "full" ],
 		"spacing": {

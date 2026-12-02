@@ -30,7 +30,7 @@ Compile production assets:
 npm run build
 ```
 
-Generate a clean, installable WordPress plugin archive (`elementary-fse-carousel.zip`):
+Generate a clean, installable WordPress plugin archive (`elementary-gallery.zip`):
 
 ```bash
 npm run package
