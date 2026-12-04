@@ -1,7 +1,8 @@
 <?php
 /**
- * Server-side dynamic renderer for Elementary FSE Carousel (v2.1.0).
- * Supports Carousel & Static Gallery (Mosaic/Grid + Conditional Lightbox) modes and From Page + Anchor sourcing.
+ * Server-side dynamic renderer for Elementary FSE Carousel (v2.2.0).
+ * Supports Carousel & Static Gallery (Mosaic/Grid + Conditional Lightbox) modes,
+ * Card frames, Below-image Titles, Item Links, and From Page + Anchor sourcing.
  *
  * @var array    $attributes Block attributes.
  * @var string   $content    Block default content.
@@ -196,10 +197,21 @@ if ( ! function_exists( 'efc_resolve_from_page_images' ) ) {
 	}
 }
 
+$sanitize_color_value = static function ( $raw_color, $fallback ) {
+	if ( ! is_string( $raw_color ) ) {
+		return $fallback;
+	}
+	$cleaned = trim( sanitize_text_field( $raw_color ) );
+	return '' !== $cleaned ? $cleaned : $fallback;
+};
+
 $display_mode = ( isset( $attributes['displayMode'] ) && 'gallery' === $attributes['displayMode'] ) ? 'gallery' : 'carousel';
 $image_source = ( isset( $attributes['imageSource'] ) && 'from_page' === $attributes['imageSource'] ) ? 'from_page' : 'manual';
 
-$enable_lightbox       = ( 'gallery' === $display_mode ) && ! empty( $attributes['enableLightbox'] );
+$show_title          = ! empty( $attributes['showTitle'] );
+$enable_item_links   = ! empty( $attributes['enableItemLinks'] );
+$open_links_new_tab  = ! empty( $attributes['openLinksInNewTab'] );
+$enable_lightbox     = ( 'gallery' === $display_mode ) && ! empty( $attributes['enableLightbox'] ) && ! $enable_item_links;
 $show_lightbox_counter = ! isset( $attributes['showLightboxCounter'] ) || ! empty( $attributes['showLightboxCounter'] );
 
 $shuffle_on_init = false;
@@ -312,8 +324,40 @@ foreach ( $raw_images as $item ) {
 	if ( '' !== $img_html ) {
 		$valid_index++;
 
+		$card_inner = '<div class="efc-card__media">' . $img_html . '</div>';
+
+		if ( $show_title ) {
+			$has_custom_title = array_key_exists( 'title', $item );
+			$item_title       = $has_custom_title && is_string( $item['title'] ) ? trim( $item['title'] ) : '';
+
+			if ( ! $has_custom_title && $attachment_id > 0 ) {
+				$item_title = trim( (string) get_the_title( $attachment_id ) );
+			}
+
+			if ( '' !== $item_title ) {
+				$card_inner .= '<div class="efc-card__title">' . esc_html( $item_title ) . '</div>';
+			}
+		}
+
+		$item_link = '';
+		if ( $enable_item_links && ! empty( $item['linkUrl'] ) && is_string( $item['linkUrl'] ) ) {
+			$item_link = esc_url( trim( $item['linkUrl'] ) );
+		}
+
+		$link_attrs = '';
+		if ( '' !== $item_link && $open_links_new_tab ) {
+			$link_attrs = ' target="_blank" rel="noopener noreferrer"';
+		}
+
 		if ( 'gallery' === $display_mode ) {
-			if ( $enable_lightbox ) {
+			if ( '' !== $item_link ) {
+				$item_markups[] = sprintf(
+					'<div class="efc-gallery-item"><a href="%s" class="efc-card efc-card--link"%s>%s</a></div>',
+					$item_link,
+					$link_attrs,
+					$card_inner
+				);
+			} elseif ( $enable_lightbox ) {
 				if ( '' === $full_url && ! empty( $item['url'] ) ) {
 					$full_url = esc_url( $item['url'] );
 				}
@@ -329,13 +373,22 @@ foreach ( $raw_images as $item ) {
 					esc_url( $full_url ),
 					esc_attr( $resolved_alt ),
 					esc_attr( $aria_label ),
-					$img_html
+					$card_inner
 				);
 			} else {
-				$item_markups[] = '<div class="efc-gallery-item"><div class="efc-card">' . $img_html . '</div></div>';
+				$item_markups[] = '<div class="efc-gallery-item"><div class="efc-card">' . $card_inner . '</div></div>';
 			}
 		} else {
-			$item_markups[] = '<div class="efc-slide swiper-slide"><div class="efc-card">' . $img_html . '</div></div>';
+			if ( '' !== $item_link ) {
+				$item_markups[] = sprintf(
+					'<div class="efc-slide swiper-slide"><a href="%s" class="efc-card efc-card--link"%s>%s</a></div>',
+					$item_link,
+					$link_attrs,
+					$card_inner
+				);
+			} else {
+				$item_markups[] = '<div class="efc-slide swiper-slide"><div class="efc-card">' . $card_inner . '</div></div>';
+			}
 		}
 	}
 }
@@ -358,6 +411,22 @@ $enable_hover_zoom   = ! empty( $attributes['enableHoverZoom'] );
 $zoom_scale          = max( 1.01, min( 1.30, floatval( $attributes['zoomScale'] ?? 1.05 ) ) );
 $zoom_duration       = max( 100, min( 1000, absint( $attributes['zoomDuration'] ?? 300 ) ) );
 $image_border_radius = max( 0, min( 64, absint( $attributes['imageBorderRadius'] ?? 8 ) ) );
+$enable_image_shadow = ! empty( $attributes['enableImageShadow'] );
+
+$card_padding            = max( 0, min( 48, absint( $attributes['cardPadding'] ?? 0 ) ) );
+$card_bg_color           = $sanitize_color_value( $attributes['cardBgColor'] ?? null, 'transparent' );
+$card_border_color       = $sanitize_color_value( $attributes['cardBorderColor'] ?? null, 'transparent' );
+$card_border_hover_color = $sanitize_color_value( $attributes['cardBorderHoverColor'] ?? null, $card_border_color );
+$card_border_width       = max( 0, min( 8, absint( $attributes['cardBorderWidth'] ?? 0 ) ) );
+$card_border_radius      = max( 0, min( 64, absint( $attributes['cardBorderRadius'] ?? 12 ) ) );
+
+$title_align          = in_array( $attributes['titleAlign'] ?? 'center', array( 'left', 'center', 'right' ), true ) ? $attributes['titleAlign'] : 'center';
+$title_font_size      = max( 10, min( 40, absint( $attributes['titleFontSize'] ?? 16 ) ) );
+$title_font_weight    = in_array( $attributes['titleFontWeight'] ?? '500', array( '400', '500', '600', '700' ), true ) ? $attributes['titleFontWeight'] : '500';
+$title_color          = $sanitize_color_value( $attributes['titleColor'] ?? null, '#374151' );
+$title_hover_color    = $sanitize_color_value( $attributes['titleHoverColor'] ?? null, $title_color );
+$title_spacing_top    = max( 0, min( 48, absint( $attributes['titleSpacingTop'] ?? 16 ) ) );
+$title_spacing_bottom = max( 0, min( 48, absint( $attributes['titleSpacingBottom'] ?? 4 ) ) );
 
 $classes = array(
 	'efc-carousel-root',
@@ -373,21 +442,37 @@ if ( $enable_hover_zoom ) {
 if ( $enable_lightbox ) {
 	$classes[] = 'efc-has-lightbox';
 }
+if ( $enable_image_shadow ) {
+	$classes[] = 'efc-has-image-shadow';
+}
 
 $style_vars = array(
-	'--efc-cols-desktop'         => (string) $cols_desktop,
-	'--efc-cols-tablet'          => (string) $cols_tablet,
-	'--efc-cols-mobile'          => (string) $cols_mobile,
-	'--efc-gap-desktop'          => $gap_desktop . 'px',
-	'--efc-gap-tablet'           => $gap_tablet . 'px',
-	'--efc-gap-mobile'           => $gap_mobile . 'px',
-	'--efc-aspect-ratio-desktop' => $ratio_to_css( $ratio_desktop ),
-	'--efc-aspect-ratio-tablet'  => $ratio_to_css( $ratio_tablet ),
-	'--efc-aspect-ratio-mobile'  => $ratio_to_css( $ratio_mobile ),
-	'--efc-image-radius'         => $image_border_radius . 'px',
-	'--efc-object-fit'           => $object_fit,
-	'--efc-zoom-scale'           => (string) $zoom_scale,
-	'--efc-zoom-duration'        => $zoom_duration . 'ms',
+	'--efc-cols-desktop'            => (string) $cols_desktop,
+	'--efc-cols-tablet'             => (string) $cols_tablet,
+	'--efc-cols-mobile'             => (string) $cols_mobile,
+	'--efc-gap-desktop'             => $gap_desktop . 'px',
+	'--efc-gap-tablet'              => $gap_tablet . 'px',
+	'--efc-gap-mobile'              => $gap_mobile . 'px',
+	'--efc-aspect-ratio-desktop'    => $ratio_to_css( $ratio_desktop ),
+	'--efc-aspect-ratio-tablet'     => $ratio_to_css( $ratio_tablet ),
+	'--efc-aspect-ratio-mobile'     => $ratio_to_css( $ratio_mobile ),
+	'--efc-image-radius'            => $image_border_radius . 'px',
+	'--efc-card-padding'            => $card_padding . 'px',
+	'--efc-card-bg'                 => $card_bg_color,
+	'--efc-card-border-color'       => $card_border_color,
+	'--efc-card-border-hover-color' => $card_border_hover_color,
+	'--efc-card-border-width'       => $card_border_width . 'px',
+	'--efc-card-radius'             => $card_border_radius . 'px',
+	'--efc-title-align'             => $title_align,
+	'--efc-title-size'              => $title_font_size . 'px',
+	'--efc-title-weight'            => $title_font_weight,
+	'--efc-title-color'             => $title_color,
+	'--efc-title-hover-color'       => $title_hover_color,
+	'--efc-title-spacing-top'       => $title_spacing_top . 'px',
+	'--efc-title-spacing-bottom'    => $title_spacing_bottom . 'px',
+	'--efc-object-fit'              => $object_fit,
+	'--efc-zoom-scale'              => (string) $zoom_scale,
+	'--efc-zoom-duration'           => $zoom_duration . 'ms',
 );
 
 // Gallery Mode Output Path (Zero-JS when Lightbox is off; ~3 KB standalone Lightbox when enabled).
@@ -476,14 +561,6 @@ $stage_pad_mobile  = ( $show_arrows_mobile && 'outside' === $arrow_pos_mobile ) 
 $arrow_css_pos_desktop = ( 'outside' === $arrow_pos_desktop ) ? '0px' : $arrow_offset_desktop . 'px';
 $arrow_css_pos_tablet  = ( 'outside' === $arrow_pos_tablet ) ? '0px' : $arrow_offset_tablet . 'px';
 $arrow_css_pos_mobile  = ( 'outside' === $arrow_pos_mobile ) ? '0px' : $arrow_offset_mobile . 'px';
-
-$sanitize_color_value = static function ( $raw_color, $fallback ) {
-	if ( ! is_string( $raw_color ) ) {
-		return $fallback;
-	}
-	$cleaned = trim( sanitize_text_field( $raw_color ) );
-	return '' !== $cleaned ? $cleaned : $fallback;
-};
 
 $infinite_loop    = ! empty( $attributes['infiniteLoop'] );
 $autoplay         = ! empty( $attributes['autoplay'] );

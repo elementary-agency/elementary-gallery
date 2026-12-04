@@ -1,7 +1,7 @@
 {
 	"apiVersion": 3,
 	"name": "elementary/fse-carousel",
-	"version": "2.1.0",
+	"version": "2.2.0",
 	"title": "Elementary Gallery",
 	"category": "media",
 	"description": "Responsive image carousel, mosaic/grid gallery and lightbox built natively for Full Site Editing.",
@@ -200,6 +200,74 @@
 		"imageBorderRadius": {
 			"type": "number",
 			"default": 8
+		},
+		"enableImageShadow": {
+			"type": "boolean",
+			"default": false
+		},
+		"cardPadding": {
+			"type": "number",
+			"default": 0
+		},
+		"cardBgColor": {
+			"type": "string",
+			"default": "transparent"
+		},
+		"cardBorderColor": {
+			"type": "string",
+			"default": "transparent"
+		},
+		"cardBorderHoverColor": {
+			"type": "string",
+			"default": "transparent"
+		},
+		"cardBorderWidth": {
+			"type": "number",
+			"default": 0
+		},
+		"cardBorderRadius": {
+			"type": "number",
+			"default": 12
+		},
+		"showTitle": {
+			"type": "boolean",
+			"default": false
+		},
+		"enableItemLinks": {
+			"type": "boolean",
+			"default": false
+		},
+		"openLinksInNewTab": {
+			"type": "boolean",
+			"default": false
+		},
+		"titleAlign": {
+			"type": "string",
+			"default": "center"
+		},
+		"titleFontSize": {
+			"type": "number",
+			"default": 16
+		},
+		"titleFontWeight": {
+			"type": "string",
+			"default": "500"
+		},
+		"titleColor": {
+			"type": "string",
+			"default": "#374151"
+		},
+		"titleHoverColor": {
+			"type": "string",
+			"default": ""
+		},
+		"titleSpacingTop": {
+			"type": "number",
+			"default": 16
+		},
+		"titleSpacingBottom": {
+			"type": "number",
+			"default": 4
 		},
 		"arrowButtonSizeDesktop": {
 			"type": "number",

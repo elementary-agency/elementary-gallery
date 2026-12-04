@@ -1,5 +1,5 @@
 /**
- * Elementary FSE Carousel — Block Editor Component (v2.1.0).
+ * Elementary FSE Carousel — Block Editor Component (v2.2.0).
  */
 import { __, sprintf } from '@wordpress/i18n';
 import { useState, useEffect, useMemo } from '@wordpress/element';
@@ -77,6 +77,19 @@ const OBJECT_FIT_OPTIONS = [
 const ARROW_POSITION_OPTIONS = [
 	{ label: 'Inside', value: 'inside' },
 	{ label: 'Outside', value: 'outside' },
+];
+
+const TITLE_ALIGN_OPTIONS = [
+	{ label: 'Left', value: 'left' },
+	{ label: 'Center', value: 'center' },
+	{ label: 'Right', value: 'right' },
+];
+
+const TITLE_WEIGHT_OPTIONS = [
+	{ label: 'Regular (400)', value: '400' },
+	{ label: 'Medium (500)', value: '500' },
+	{ label: 'Semi Bold (600)', value: '600' },
+	{ label: 'Bold (700)', value: '700' },
 ];
 
 const DEVICES = [
@@ -348,12 +361,14 @@ function buildEditorColorPalettes( blockEditorSettings ) {
 }
 
 /**
- * Normalizes a WordPress media object into a lightweight gallery item.
+ * Normalizes a WordPress media object into a lightweight gallery item,
+ * preserving existing custom title or linkUrl if matched.
  *
- * @param {Object} media Raw media item from Media Library.
+ * @param {Object} media        Raw media item from Media Library.
+ * @param {Object} existingItem Optional existing stored item to preserve custom fields.
  * @return {Object|null} Normalized image item.
  */
-function normalizeMediaItem( media ) {
+function normalizeMediaItem( media, existingItem = null ) {
 	if ( ! media || ! media.id ) {
 		return null;
 	}
@@ -365,10 +380,28 @@ function normalizeMediaItem( media ) {
 			normalizedSizes[ key ] = { url: sizeUrl };
 		}
 	} );
+
+	const rawMediaTitle =
+		typeof media.title === 'string'
+			? media.title
+			: media.title?.rendered || media.title?.raw || '';
+
+	const preservedTitle =
+		existingItem && typeof existingItem.title === 'string'
+			? existingItem.title
+			: rawMediaTitle;
+
+	const preservedLinkUrl =
+		existingItem && typeof existingItem.linkUrl === 'string'
+			? existingItem.linkUrl
+			: '';
+
 	return {
 		id: Number( media.id ),
 		url: media.url || media.source_url || '',
 		alt: media.alt || media.alt_text || '',
+		title: preservedTitle,
+		linkUrl: preservedLinkUrl,
 		sizes: normalizedSizes,
 	};
 }
@@ -597,6 +630,23 @@ export default function Edit( { attributes, setAttributes } ) {
 		slideGapTablet,
 		slideGapMobile,
 		imageBorderRadius,
+		enableImageShadow,
+		cardPadding,
+		cardBgColor,
+		cardBorderColor,
+		cardBorderHoverColor,
+		cardBorderWidth,
+		cardBorderRadius,
+		showTitle,
+		enableItemLinks,
+		openLinksInNewTab,
+		titleAlign,
+		titleFontSize,
+		titleFontWeight,
+		titleColor,
+		titleHoverColor,
+		titleSpacingTop,
+		titleSpacingBottom,
 		arrowButtonSizeDesktop,
 		arrowButtonSizeTablet,
 		arrowButtonSizeMobile,
@@ -627,6 +677,7 @@ export default function Edit( { attributes, setAttributes } ) {
 
 	const registry = useRegistry();
 	const [ arrowColorTab, setArrowColorTab ] = useState( 'normal' );
+	const [ cardColorTab, setCardColorTab ] = useState( 'normal' );
 	const [ previewIndex, setPreviewIndex ] = useState( 0 );
 	const [ draggedIndex, setDraggedIndex ] = useState( null );
 	const [ dragOverIndex, setDragOverIndex ] = useState( null );
@@ -1059,8 +1110,14 @@ export default function Edit( { attributes, setAttributes } ) {
 		if ( ! Array.isArray( selectedMedia ) ) {
 			return;
 		}
+		const currentManual = Array.isArray( images ) ? images : [];
+		const existingById = new Map(
+			currentManual.map( ( item ) => [ Number( item.id ), item ] )
+		);
 		const normalized = selectedMedia
-			.map( normalizeMediaItem )
+			.map( ( media ) =>
+				normalizeMediaItem( media, existingById.get( Number( media?.id ) ) )
+			)
 			.filter( Boolean );
 		setAttributes( { images: normalized } );
 	};
@@ -1072,9 +1129,17 @@ export default function Edit( { attributes, setAttributes } ) {
 		const currentManual = Array.isArray( images ) ? images : [];
 		const existingIds = new Set( currentManual.map( ( img ) => img.id ) );
 		const appended = selectedMedia
-			.map( normalizeMediaItem )
+			.map( ( media ) => normalizeMediaItem( media ) )
 			.filter( ( item ) => item && ! existingIds.has( item.id ) );
 		setAttributes( { images: [ ...currentManual, ...appended ] } );
+	};
+
+	const handleUpdateItemField = ( indexToUpdate, fieldName, nextValue ) => {
+		const currentManual = Array.isArray( images ) ? images : [];
+		const nextImages = currentManual.map( ( item, idx ) =>
+			idx === indexToUpdate ? { ...item, [ fieldName ]: nextValue } : item
+		);
+		setAttributes( { images: nextImages } );
 	};
 
 	const handleRemoveImage = ( indexToRemove ) => {
@@ -1179,6 +1244,16 @@ export default function Edit( { attributes, setAttributes } ) {
 			: '0px';
 
 	const effectiveStrokeWidth = arrowIconStrokeWidth ?? 2;
+	const effectiveCardBorderColor = cardBorderColor || 'transparent';
+	const effectiveCardBorderHoverColor =
+		cardBorderHoverColor && cardBorderHoverColor !== ''
+			? cardBorderHoverColor
+			: effectiveCardBorderColor;
+	const effectiveTitleColor = titleColor || '#374151';
+	const effectiveTitleHoverColor =
+		titleHoverColor && titleHoverColor !== ''
+			? titleHoverColor
+			: effectiveTitleColor;
 
 	const cssVariables = {
 		'--efc-cols-desktop': String( columnsDesktop ),
@@ -1213,6 +1288,19 @@ export default function Edit( { attributes, setAttributes } ) {
 		'--efc-arrow-icon-mobile': `${ arrowIconSizeMobile }px`,
 		'--efc-arrow-stroke-width': String( effectiveStrokeWidth ),
 		'--efc-image-radius': `${ imageBorderRadius }px`,
+		'--efc-card-padding': `${ cardPadding ?? 0 }px`,
+		'--efc-card-bg': cardBgColor || 'transparent',
+		'--efc-card-border-color': effectiveCardBorderColor,
+		'--efc-card-border-hover-color': effectiveCardBorderHoverColor,
+		'--efc-card-border-width': `${ cardBorderWidth ?? 0 }px`,
+		'--efc-card-radius': `${ cardBorderRadius ?? 12 }px`,
+		'--efc-title-align': titleAlign || 'center',
+		'--efc-title-size': `${ titleFontSize ?? 16 }px`,
+		'--efc-title-weight': titleFontWeight || '500',
+		'--efc-title-color': effectiveTitleColor,
+		'--efc-title-hover-color': effectiveTitleHoverColor,
+		'--efc-title-spacing-top': `${ titleSpacingTop ?? 16 }px`,
+		'--efc-title-spacing-bottom': `${ titleSpacingBottom ?? 4 }px`,
 		'--efc-aspect-ratio-desktop': ratioToCss( ratioDesktop ),
 		'--efc-aspect-ratio-tablet': ratioToCss( ratioTablet ),
 		'--efc-aspect-ratio-mobile': ratioToCss( ratioMobile ),
@@ -1254,7 +1342,10 @@ export default function Edit( { attributes, setAttributes } ) {
 			? 'efc-ratio-mosaic-mobile'
 			: 'efc-ratio-fixed-mobile',
 		enableHoverZoom ? 'efc-has-hover-zoom' : '',
-		isGalleryMode && enableLightbox ? 'efc-has-lightbox' : '',
+		enableImageShadow ? 'efc-has-image-shadow' : '',
+		isGalleryMode && enableLightbox && ! enableItemLinks
+			? 'efc-has-lightbox'
+			: '',
 		activeRatioIsFixed ? 'efc-has-aspect-ratio' : '',
 	]
 		.filter( Boolean )
@@ -1283,6 +1374,98 @@ export default function Edit( { attributes, setAttributes } ) {
 		}
 		return snaps;
 	}, [ canSlideActive, maxStartIndex, activeSlidesPerGroup ] );
+
+	const renderCardContent = ( img, index, mediaRecord ) => {
+		const resolvedUrl = resolveImageUrl( img, imageSize, mediaRecord );
+		const resolvedAlt = mediaRecord?.alt_text ?? img.alt ?? '';
+		const resolvedTitle =
+			img.title !== undefined
+				? img.title
+				: mediaRecord?.title?.rendered || '';
+
+		return (
+			<div className="efc-card">
+				<div className="efc-card__media">
+					<img
+						src={ resolvedUrl }
+						alt={ resolvedAlt }
+						className="efc-card__image"
+						draggable="false"
+					/>
+				</div>
+				{ showTitle && (
+					<div className="efc-card__title">
+						{ ! isFromPage ? (
+							<input
+								type="text"
+								value={ resolvedTitle }
+								onChange={ ( e ) =>
+									handleUpdateItemField(
+										index,
+										'title',
+										e.target.value
+									)
+								}
+								placeholder={ __(
+									'Add title…',
+									'elementary-gallery'
+								) }
+								style={ {
+									width: '100%',
+									border: 'none',
+									background: 'transparent',
+									textAlign: 'inherit',
+									font: 'inherit',
+									color: 'inherit',
+									padding: 0,
+									margin: 0,
+									outline: 'none',
+									boxShadow: 'none',
+								} }
+							/>
+						) : (
+							resolvedTitle
+						) }
+					</div>
+				) }
+				{ enableItemLinks && ! isFromPage && (
+					<div
+						style={ {
+							marginTop: '8px',
+							paddingTop: '6px',
+							borderTop: '1px dashed rgba(0,0,0,0.12)',
+						} }
+					>
+						<input
+							type="url"
+							value={ img.linkUrl || '' }
+							onChange={ ( e ) =>
+								handleUpdateItemField(
+									index,
+									'linkUrl',
+									e.target.value
+								)
+							}
+							placeholder={ __(
+								'https:// link URL…',
+								'elementary-gallery'
+							) }
+							style={ {
+								width: '100%',
+								fontSize: '11px',
+								lineHeight: '1.4',
+								padding: '4px 6px',
+								border: '1px solid #d1d5db',
+								borderRadius: '4px',
+								background: '#f9fafb',
+								color: '#374151',
+							} }
+						/>
+					</div>
+				) }
+			</div>
+		);
+	};
 
 	return (
 		<>
@@ -1619,6 +1802,52 @@ export default function Edit( { attributes, setAttributes } ) {
 				</PanelBody>
 
 				<PanelBody
+					title={ __( 'Titles & Links', 'elementary-gallery' ) }
+					initialOpen={ true }
+				>
+					<ToggleControl
+						label={ __(
+							'Show Title Below Image',
+							'elementary-gallery'
+						) }
+						help={ __(
+							'Click directly below any card image in the canvas to edit its title.',
+							'elementary-gallery'
+						) }
+						checked={ Boolean( showTitle ) }
+						onChange={ ( value ) =>
+							setAttributes( { showTitle: value } )
+						}
+					/>
+					<ToggleControl
+						label={ __(
+							'Enable Card Links',
+							'elementary-gallery'
+						) }
+						help={ __(
+							'Makes each card clickable with its own custom URL.',
+							'elementary-gallery'
+						) }
+						checked={ Boolean( enableItemLinks ) }
+						onChange={ ( value ) =>
+							setAttributes( { enableItemLinks: value } )
+						}
+					/>
+					{ enableItemLinks && (
+						<ToggleControl
+							label={ __(
+								'Open Links in New Tab',
+								'elementary-gallery'
+							) }
+							checked={ Boolean( openLinksInNewTab ) }
+							onChange={ ( value ) =>
+								setAttributes( { openLinksInNewTab: value } )
+							}
+						/>
+					) }
+				</PanelBody>
+
+				<PanelBody
 					title={ __( 'Layout', 'elementary-gallery' ) }
 					initialOpen={ true }
 				>
@@ -1660,16 +1889,24 @@ export default function Edit( { attributes, setAttributes } ) {
 									'Enable Lightbox',
 									'elementary-gallery'
 								) }
-								help={ __(
-									'Opens full-resolution images in a keyboard and touch-enabled fullscreen viewer.',
-									'elementary-gallery'
-								) }
+								help={
+									enableItemLinks
+										? __(
+												'Lightbox is paused while Card Links are enabled.',
+												'elementary-gallery'
+										  )
+										: __(
+												'Opens full-resolution images in a keyboard and touch-enabled fullscreen viewer.',
+												'elementary-gallery'
+										  )
+								}
+								disabled={ Boolean( enableItemLinks ) }
 								checked={ Boolean( enableLightbox ) }
 								onChange={ ( value ) =>
 									setAttributes( { enableLightbox: value } )
 								}
 							/>
-							{ enableLightbox && (
+							{ enableLightbox && ! enableItemLinks && (
 								<ToggleControl
 									label={ __(
 										'Show Image Counter',
@@ -1921,7 +2158,7 @@ export default function Edit( { attributes, setAttributes } ) {
 			{ /* Style Tab (Styles) */ }
 			<InspectorControls group="styles">
 				<PanelBody
-					title={ __( 'Cards & Spacing', 'elementary-gallery' ) }
+					title={ __( 'Cards & Frame', 'elementary-gallery' ) }
 					initialOpen={ true }
 				>
 					<RangeControl
@@ -1942,6 +2179,45 @@ export default function Edit( { attributes, setAttributes } ) {
 					/>
 					<RangeControl
 						label={ __(
+							'Card Inner Padding',
+							'elementary-gallery'
+						) }
+						value={ cardPadding ?? 0 }
+						onChange={ ( value ) =>
+							setAttributes( { cardPadding: value ?? 0 } )
+						}
+						min={ 0 }
+						max={ 48 }
+						step={ 1 }
+					/>
+					<RangeControl
+						label={ __(
+							'Card Border Width',
+							'elementary-gallery'
+						) }
+						value={ cardBorderWidth ?? 0 }
+						onChange={ ( value ) =>
+							setAttributes( { cardBorderWidth: value ?? 0 } )
+						}
+						min={ 0 }
+						max={ 8 }
+						step={ 1 }
+					/>
+					<RangeControl
+						label={ __(
+							'Card Border Radius',
+							'elementary-gallery'
+						) }
+						value={ cardBorderRadius ?? 12 }
+						onChange={ ( value ) =>
+							setAttributes( { cardBorderRadius: value ?? 12 } )
+						}
+						min={ 0 }
+						max={ 64 }
+						step={ 1 }
+					/>
+					<RangeControl
+						label={ __(
 							'Image Border Radius',
 							'elementary-gallery'
 						) }
@@ -1953,7 +2229,180 @@ export default function Edit( { attributes, setAttributes } ) {
 						max={ 64 }
 						step={ 1 }
 					/>
+					<ToggleControl
+						label={ __(
+							'Enable Image Drop Shadow',
+							'elementary-gallery'
+						) }
+						checked={ Boolean( enableImageShadow ) }
+						onChange={ ( value ) =>
+							setAttributes( { enableImageShadow: value } )
+						}
+					/>
+
+					<div className="efc-state-tabs">
+						<ButtonGroup>
+							<Button
+								variant={
+									cardColorTab === 'normal'
+										? 'primary'
+										: 'secondary'
+								}
+								onClick={ () => setCardColorTab( 'normal' ) }
+							>
+								{ __( 'Normal', 'elementary-gallery' ) }
+							</Button>
+							<Button
+								variant={
+									cardColorTab === 'hover'
+										? 'primary'
+										: 'secondary'
+								}
+								onClick={ () => setCardColorTab( 'hover' ) }
+							>
+								{ __( 'Hover', 'elementary-gallery' ) }
+							</Button>
+						</ButtonGroup>
+					</div>
+
+					{ cardColorTab === 'normal' ? (
+						<div className="efc-color-group">
+							<ThemeColorControl
+								label={ __(
+									'Card Background',
+									'elementary-gallery'
+								) }
+								value={ cardBgColor }
+								defaultValue="transparent"
+								palettes={ editorColorPalettes }
+								onChange={ ( value ) =>
+									setAttributes( { cardBgColor: value } )
+								}
+							/>
+							<ThemeColorControl
+								label={ __(
+									'Card Border Color',
+									'elementary-gallery'
+								) }
+								value={ cardBorderColor }
+								defaultValue="transparent"
+								palettes={ editorColorPalettes }
+								onChange={ ( value ) =>
+									setAttributes( { cardBorderColor: value } )
+								}
+							/>
+						</div>
+					) : (
+						<div className="efc-color-group">
+							<ThemeColorControl
+								label={ __(
+									'Hover Border Color',
+									'elementary-gallery'
+								) }
+								value={
+									cardBorderHoverColor || cardBorderColor
+								}
+								defaultValue="transparent"
+								palettes={ editorColorPalettes }
+								onChange={ ( value ) =>
+									setAttributes( {
+										cardBorderHoverColor: value,
+									} )
+								}
+							/>
+						</div>
+					) }
 				</PanelBody>
+
+				{ showTitle && (
+					<PanelBody
+						title={ __( 'Title Style', 'elementary-gallery' ) }
+						initialOpen={ true }
+					>
+						<SelectControl
+							label={ __( 'Alignment', 'elementary-gallery' ) }
+							value={ titleAlign || 'center' }
+							options={ TITLE_ALIGN_OPTIONS }
+							onChange={ ( value ) =>
+								setAttributes( { titleAlign: value } )
+							}
+						/>
+						<RangeControl
+							label={ __(
+								'Font Size (px)',
+								'elementary-gallery'
+							) }
+							value={ titleFontSize ?? 16 }
+							onChange={ ( value ) =>
+								setAttributes( { titleFontSize: value ?? 16 } )
+							}
+							min={ 11 }
+							max={ 36 }
+							step={ 1 }
+						/>
+						<SelectControl
+							label={ __( 'Font Weight', 'elementary-gallery' ) }
+							value={ titleFontWeight || '500' }
+							options={ TITLE_WEIGHT_OPTIONS }
+							onChange={ ( value ) =>
+								setAttributes( { titleFontWeight: value } )
+							}
+						/>
+						<RangeControl
+							label={ __( 'Top Spacing', 'elementary-gallery' ) }
+							value={ titleSpacingTop ?? 16 }
+							onChange={ ( value ) =>
+								setAttributes( {
+									titleSpacingTop: value ?? 16,
+								} )
+							}
+							min={ 0 }
+							max={ 48 }
+							step={ 1 }
+						/>
+						<RangeControl
+							label={ __(
+								'Bottom Spacing',
+								'elementary-gallery'
+							) }
+							value={ titleSpacingBottom ?? 4 }
+							onChange={ ( value ) =>
+								setAttributes( {
+									titleSpacingBottom: value ?? 4,
+								} )
+							}
+							min={ 0 }
+							max={ 48 }
+							step={ 1 }
+						/>
+						<div className="efc-color-group">
+							<ThemeColorControl
+								label={ __(
+									'Text Color',
+									'elementary-gallery'
+								) }
+								value={ titleColor }
+								defaultValue="#374151"
+								palettes={ editorColorPalettes }
+								onChange={ ( value ) =>
+									setAttributes( { titleColor: value } )
+								}
+							/>
+							<ThemeColorControl
+								label={ __(
+									'Hover Text Color',
+									'elementary-gallery'
+								) }
+								value={ titleHoverColor || titleColor }
+								defaultValue="#374151"
+								palettes={ editorColorPalettes }
+								onChange={ ( value ) =>
+									setAttributes( { titleHoverColor: value } )
+								}
+							/>
+						</div>
+					</PanelBody>
+				) }
 
 				{ ! isGalleryMode && (
 					<>
@@ -2316,31 +2765,18 @@ export default function Edit( { attributes, setAttributes } ) {
 				) : isGalleryMode ? (
 					<div className="efc-gallery-shell">
 						<div className="efc-gallery-track">
-							{ displayedImages.map( ( img, index ) => {
-								const mediaRecord = mediaMap[ img.id ];
-								const resolvedUrl = resolveImageUrl(
-									img,
-									imageSize,
-									mediaRecord
-								);
-								const resolvedAlt =
-									mediaRecord?.alt_text ?? img.alt ?? '';
-								return (
-									<div
-										key={ `${ img.id || 'item' }-${ index }` }
-										className="efc-gallery-item"
-									>
-										<div className="efc-card">
-											<img
-												src={ resolvedUrl }
-												alt={ resolvedAlt }
-												className="efc-card__image"
-												draggable="false"
-											/>
-										</div>
-									</div>
-								);
-							} ) }
+							{ displayedImages.map( ( img, index ) => (
+								<div
+									key={ `${ img.id || 'item' }-${ index }` }
+									className="efc-gallery-item"
+								>
+									{ renderCardContent(
+										img,
+										index,
+										mediaMap[ img.id ]
+									) }
+								</div>
+							) ) }
 						</div>
 					</div>
 				) : (
@@ -2348,33 +2784,18 @@ export default function Edit( { attributes, setAttributes } ) {
 						<div className="efc-carousel-stage">
 							<div className="efc-carousel-viewport">
 								<div className="efc-editor-track">
-									{ displayedImages.map( ( img, index ) => {
-										const mediaRecord = mediaMap[ img.id ];
-										const resolvedUrl = resolveImageUrl(
-											img,
-											imageSize,
-											mediaRecord
-										);
-										const resolvedAlt =
-											mediaRecord?.alt_text ??
-											img.alt ??
-											'';
-										return (
-											<div
-												key={ `${ img.id || 'item' }-${ index }` }
-												className="efc-slide"
-											>
-												<div className="efc-card">
-													<img
-														src={ resolvedUrl }
-														alt={ resolvedAlt }
-														className="efc-card__image"
-														draggable="false"
-													/>
-												</div>
-											</div>
-										);
-									} ) }
+									{ displayedImages.map( ( img, index ) => (
+										<div
+											key={ `${ img.id || 'item' }-${ index }` }
+											className="efc-slide"
+										>
+											{ renderCardContent(
+												img,
+												index,
+												mediaMap[ img.id ]
+											) }
+										</div>
+									) ) }
 								</div>
 							</div>
 							{ effectiveArrowsActive && (

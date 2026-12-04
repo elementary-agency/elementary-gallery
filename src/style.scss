@@ -1,5 +1,5 @@
 /**
- * Shared Frontend & Editor Styles — Elementary FSE Carousel (v2.1.0, efc- namespace).
+ * Shared Frontend & Editor Styles — Elementary FSE Carousel (v2.2.0, efc- namespace).
  * Fixed Breakpoints: Mobile (0-767px), Tablet (768-1024px), Desktop (1025px+).
  */
 .wp-block-elementary-fse-carousel {
@@ -70,30 +70,97 @@
 		}
 	}
 
-	// Shared Card & Image Rules
+	// Shared Card, Media & Title Rules
 	.efc-card {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		height: 100%;
+		padding: var(--efc-card-padding, 0px);
+		background-color: var(--efc-card-bg, transparent);
+		border: var(--efc-card-border-width, 0px) solid
+			var(--efc-card-border-color, transparent);
+		border-radius: var(--efc-card-radius, 12px);
+		text-decoration: none !important;
+		color: inherit;
+		user-select: none;
+		transition:
+			border-color 0.2s ease,
+			background-color 0.2s ease,
+			box-shadow 0.2s ease;
+
+		@media (hover: hover) {
+			&:hover {
+				border-color: var(
+					--efc-card-border-hover-color,
+					var(--efc-card-border-color, transparent)
+				);
+
+				.efc-card__title {
+					color: var(
+						--efc-title-hover-color,
+						var(--efc-title-color, #374151)
+					);
+				}
+			}
+		}
+	}
+
+	a.efc-card--link {
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid currentColor;
+			outline-offset: 2px;
+		}
+	}
+
+	.efc-card__media {
 		position: relative;
 		display: block;
 		width: 100%;
 		overflow: hidden;
 		border-radius: var(--efc-image-radius, 8px);
-		user-select: none;
+	}
+
+	&.efc-has-image-shadow .efc-card__media {
+		box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+	}
+
+	.efc-card__title {
+		display: block;
+		width: 100%;
+		margin: 0;
+		padding-top: var(--efc-title-spacing-top, 16px);
+		padding-bottom: var(--efc-title-spacing-bottom, 4px);
+		font-size: var(--efc-title-size, 16px);
+		font-weight: var(--efc-title-weight, 500);
+		line-height: 1.4;
+		text-align: var(--efc-title-align, center);
+		color: var(--efc-title-color, #374151);
+		transition: color 0.2s ease;
 	}
 
 	// Interactive Lightbox Trigger Reset (prevents theme button padding/background bleed)
 	button.efc-lightbox-trigger {
 		appearance: none;
-		padding: 0;
+		padding: var(--efc-card-padding, 0px);
 		margin: 0;
-		border: none;
-		background: transparent;
+		border: var(--efc-card-border-width, 0px) solid
+			var(--efc-card-border-color, transparent);
+		background: var(--efc-card-bg, transparent);
 		box-shadow: none;
 		text-align: inherit;
 		cursor: zoom-in;
 
 		&:hover,
 		&:focus {
-			background: transparent;
+			background: var(--efc-card-bg, transparent);
+			border-color: var(
+				--efc-card-border-hover-color,
+				var(--efc-card-border-color, transparent)
+			);
 			box-shadow: none;
 		}
 
@@ -105,7 +172,7 @@
 
 	// Editor canvas fixed aspect ratio helper (synced via .efc-has-aspect-ratio in edit.js)
 	&.efc-editor-root.efc-has-aspect-ratio {
-		.efc-card {
+		.efc-card__media {
 			aspect-ratio: var(--efc-aspect-ratio, auto);
 		}
 		.efc-card__image {
@@ -167,7 +234,7 @@
 				.efc-gallery-item {
 					min-width: 0;
 				}
-				.efc-card {
+				.efc-card__media {
 					aspect-ratio: var(--efc-aspect-ratio, auto);
 				}
 				.efc-card__image {
@@ -203,7 +270,7 @@
 				.efc-gallery-item {
 					min-width: 0;
 				}
-				.efc-card {
+				.efc-card__media {
 					aspect-ratio: var(--efc-aspect-ratio, auto);
 				}
 				.efc-card__image {
@@ -239,7 +306,7 @@
 				.efc-gallery-item {
 					min-width: 0;
 				}
-				.efc-card {
+				.efc-card__media {
 					aspect-ratio: var(--efc-aspect-ratio, auto);
 				}
 				.efc-card__image {
@@ -267,10 +334,16 @@
 		width: 100%;
 	}
 
+	.swiper-slide {
+		height: auto;
+		display: flex;
+	}
+
 	// Zero-CLS layout before Swiper initializes on the frontend.
 	.swiper:not(.swiper-initialized) {
 		.swiper-wrapper {
 			display: flex;
+			align-items: stretch;
 			gap: var(--efc-gap, 24px);
 		}
 
@@ -291,7 +364,7 @@
 	&:not(.efc-editor-root).efc-mode-carousel {
 		@media (min-width: 1025px) {
 			&.efc-ratio-fixed-desktop {
-				.efc-card {
+				.efc-card__media {
 					aspect-ratio: var(--efc-aspect-ratio, auto);
 				}
 				.efc-card__image {
@@ -303,7 +376,7 @@
 
 		@media (min-width: 768px) and (max-width: 1024px) {
 			&.efc-ratio-fixed-tablet {
-				.efc-card {
+				.efc-card__media {
 					aspect-ratio: var(--efc-aspect-ratio, auto);
 				}
 				.efc-card__image {
@@ -315,7 +388,7 @@
 
 		@media (max-width: 767px) {
 			&.efc-ratio-fixed-mobile {
-				.efc-card {
+				.efc-card__media {
 					aspect-ratio: var(--efc-aspect-ratio, auto);
 				}
 				.efc-card__image {
