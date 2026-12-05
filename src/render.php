@@ -13,19 +13,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! function_exists( 'efc_normalize_anchor' ) ) {
+if ( ! function_exists( 'elementary_gallery_normalize_anchor' ) ) {
 	/**
 	 * Normalizes an HTML anchor string by stripping leading '#' and whitespace.
 	 *
 	 * @param string $raw_anchor Raw anchor input.
 	 * @return string Normalized anchor.
 	 */
-	function efc_normalize_anchor( string $raw_anchor ): string {
+	function elementary_gallery_normalize_anchor( string $raw_anchor ): string {
 		return trim( ltrim( trim( $raw_anchor ), '#' ) );
 	}
 }
 
-if ( ! function_exists( 'efc_extract_block_anchor' ) ) {
+if ( ! function_exists( 'elementary_gallery_extract_block_anchor' ) ) {
 	/**
 	 * Extracts the HTML anchor from a parsed Gutenberg block.
 	 * Checks attrs.anchor first, then falls back to id="..." in innerHTML.
@@ -33,14 +33,14 @@ if ( ! function_exists( 'efc_extract_block_anchor' ) ) {
 	 * @param array $parsed_block Parsed block array from parse_blocks().
 	 * @return string Normalized anchor string or empty string.
 	 */
-	function efc_extract_block_anchor( array $parsed_block ): string {
+	function elementary_gallery_extract_block_anchor( array $parsed_block ): string {
 		if ( ! empty( $parsed_block['attrs']['anchor'] ) && is_string( $parsed_block['attrs']['anchor'] ) ) {
-			return efc_normalize_anchor( $parsed_block['attrs']['anchor'] );
+			return elementary_gallery_normalize_anchor( $parsed_block['attrs']['anchor'] );
 		}
 
 		if ( ! empty( $parsed_block['innerHTML'] ) && is_string( $parsed_block['innerHTML'] ) ) {
 			if ( preg_match( '/\bid=(["\'])([^"\']+)\1/i', $parsed_block['innerHTML'], $matches ) ) {
-				return efc_normalize_anchor( $matches[2] );
+				return elementary_gallery_normalize_anchor( $matches[2] );
 			}
 		}
 
@@ -48,7 +48,7 @@ if ( ! function_exists( 'efc_extract_block_anchor' ) ) {
 	}
 }
 
-if ( ! function_exists( 'efc_collect_images_from_blocks' ) ) {
+if ( ! function_exists( 'elementary_gallery_collect_images_from_blocks' ) ) {
 	/**
 	 * Recursively traverses parsed blocks (including nested containers and core/block synced patterns)
 	 * to collect manual gallery images from elementary/fse-carousel blocks.
@@ -59,7 +59,7 @@ if ( ! function_exists( 'efc_collect_images_from_blocks' ) ) {
 	 * @param array  $collected        Reference list of deduplicated image items.
 	 * @param array  $seen_keys        Reference map of seen attachment IDs / URLs.
 	 */
-	function efc_collect_images_from_blocks(
+	function elementary_gallery_collect_images_from_blocks(
 		array $blocks,
 		string $target_anchor,
 		array &$visited_post_ids,
@@ -81,7 +81,7 @@ if ( ! function_exists( 'efc_collect_images_from_blocks' ) ) {
 				if ( 'manual' === $img_source ) {
 					$anchor_matches = true;
 					if ( '' !== $target_anchor ) {
-						$block_anchor   = efc_extract_block_anchor( $parsed_block );
+						$block_anchor   = elementary_gallery_extract_block_anchor( $parsed_block );
 						$anchor_matches = ( '' !== $block_anchor && $block_anchor === $target_anchor );
 					}
 
@@ -123,7 +123,7 @@ if ( ! function_exists( 'efc_collect_images_from_blocks' ) ) {
 						empty( $pattern_post->post_password )
 					) {
 						$pattern_blocks = parse_blocks( $pattern_post->post_content );
-						efc_collect_images_from_blocks(
+						elementary_gallery_collect_images_from_blocks(
 							$pattern_blocks,
 							$target_anchor,
 							$visited_post_ids,
@@ -136,7 +136,7 @@ if ( ! function_exists( 'efc_collect_images_from_blocks' ) ) {
 
 			// Traverse nested innerBlocks (Group, Columns, Spectra Container, etc.).
 			if ( ! empty( $parsed_block['innerBlocks'] ) && is_array( $parsed_block['innerBlocks'] ) ) {
-				efc_collect_images_from_blocks(
+				elementary_gallery_collect_images_from_blocks(
 					$parsed_block['innerBlocks'],
 					$target_anchor,
 					$visited_post_ids,
@@ -148,7 +148,7 @@ if ( ! function_exists( 'efc_collect_images_from_blocks' ) ) {
 	}
 }
 
-if ( ! function_exists( 'efc_resolve_from_page_images' ) ) {
+if ( ! function_exists( 'elementary_gallery_resolve_from_page_images' ) ) {
 	/**
 	 * Resolves manual gallery images from a target WordPress Page ID and optional HTML anchor.
 	 *
@@ -156,7 +156,7 @@ if ( ! function_exists( 'efc_resolve_from_page_images' ) ) {
 	 * @param string $source_anchor  Optional HTML anchor.
 	 * @return array Resolved deduplicated raw image array.
 	 */
-	function efc_resolve_from_page_images( int $source_page_id, string $source_anchor ): array {
+	function elementary_gallery_resolve_from_page_images( int $source_page_id, string $source_anchor ): array {
 		if ( $source_page_id <= 0 ) {
 			return array();
 		}
@@ -173,6 +173,7 @@ if ( ! function_exists( 'efc_resolve_from_page_images' ) ) {
 		$target_post = get_post( $source_page_id );
 		if (
 			! ( $target_post instanceof WP_Post ) ||
+			! is_post_type_viewable( $target_post->post_type ) ||
 			'publish' !== $target_post->post_status ||
 			! empty( $target_post->post_password ) ||
 			'' === trim( $target_post->post_content )
@@ -180,12 +181,12 @@ if ( ! function_exists( 'efc_resolve_from_page_images' ) ) {
 			return array();
 		}
 
-		$normalized_anchor = efc_normalize_anchor( $source_anchor );
+		$normalized_anchor = elementary_gallery_normalize_anchor( $source_anchor );
 		$parsed_blocks     = parse_blocks( $target_post->post_content );
 		$collected         = array();
 		$seen_keys         = array();
 
-		efc_collect_images_from_blocks(
+		elementary_gallery_collect_images_from_blocks(
 			$parsed_blocks,
 			$normalized_anchor,
 			$visited_post_ids,
@@ -197,21 +198,73 @@ if ( ! function_exists( 'efc_resolve_from_page_images' ) ) {
 	}
 }
 
-$sanitize_color_value = static function ( $raw_color, $fallback ) {
-	if ( ! is_string( $raw_color ) ) {
+if ( ! function_exists( 'elementary_gallery_sanitize_color' ) ) {
+	/**
+	 * Strictly validates a CSS color value before injecting into inline custom properties.
+	 * Prevents CSS declaration injection via crafted block attributes.
+	 *
+	 * @param mixed  $raw_color Raw color attribute value.
+	 * @param string $fallback  Safe default CSS color value.
+	 * @return string Validated CSS color or fallback.
+	 */
+	function elementary_gallery_sanitize_color( $raw_color, string $fallback ): string {
+		if ( ! is_string( $raw_color ) ) {
+			return $fallback;
+		}
+
+		$candidate = trim( $raw_color );
+		if ( '' === $candidate ) {
+			return $fallback;
+		}
+
+		// 1. Safe CSS color keywords.
+		$lower = strtolower( $candidate );
+		if ( in_array( $lower, array( 'transparent', 'currentcolor', 'inherit' ), true ) ) {
+			return ( 'currentcolor' === $lower ) ? 'currentColor' : $lower;
+		}
+
+		// 2. Standard 3-digit or 6-digit hex colors (#fff, #ffffff).
+		$hex = sanitize_hex_color( $candidate );
+		if ( is_string( $hex ) && '' !== $hex ) {
+			return $hex;
+		}
+
+		// 3. 4-digit or 8-digit alpha hex colors (#ffff, #ffffff80).
+		if ( preg_match( '/^#(?:[0-9a-fA-F]{4}|[0-9a-fA-F]{8})$/D', $candidate ) ) {
+			return $candidate;
+		}
+
+		// 4. Functional rgb()/rgba() and hsl()/hsla() (comma or modern space/slash syntax).
+		$rgb_comma = '/^rgba?\(\s*\d{1,3}%?\s*,\s*\d{1,3}%?\s*,\s*\d{1,3}%?(?:\s*,\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)$/iD';
+		$rgb_space = '/^rgba?\(\s*\d{1,3}%?\s+\d{1,3}%?\s+\d{1,3}%?(?:\s*\/\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)$/iD';
+		$hsl_comma = '/^hsla?\(\s*\d{1,3}(?:\.\d+)?(?:deg|rad|grad|turn)?\s*,\s*\d{1,3}(?:\.\d+)?%\s*,\s*\d{1,3}(?:\.\d+)?%(?:\s*,\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)$/iD';
+		$hsl_space = '/^hsla?\(\s*\d{1,3}(?:\.\d+)?(?:deg|rad|grad|turn)?\s+\d{1,3}(?:\.\d+)?%\s+\d{1,3}(?:\.\d+)?%(?:\s*\/\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)$/iD';
+
+		if (
+			preg_match( $rgb_comma, $candidate ) ||
+			preg_match( $rgb_space, $candidate ) ||
+			preg_match( $hsl_comma, $candidate ) ||
+			preg_match( $hsl_space, $candidate )
+		) {
+			return $candidate;
+		}
+
+		// 5. WordPress / FSE theme custom property references: var(--wp--preset--color--slug).
+		if ( preg_match( '/^var\(\s*--[a-zA-Z0-9_-]+\s*\)$/D', $candidate ) ) {
+			return $candidate;
+		}
+
 		return $fallback;
 	}
-	$cleaned = trim( sanitize_text_field( $raw_color ) );
-	return '' !== $cleaned ? $cleaned : $fallback;
-};
+}
 
 $display_mode = ( isset( $attributes['displayMode'] ) && 'gallery' === $attributes['displayMode'] ) ? 'gallery' : 'carousel';
 $image_source = ( isset( $attributes['imageSource'] ) && 'from_page' === $attributes['imageSource'] ) ? 'from_page' : 'manual';
 
-$show_title          = ! empty( $attributes['showTitle'] );
-$enable_item_links   = ! empty( $attributes['enableItemLinks'] );
-$open_links_new_tab  = ! empty( $attributes['openLinksInNewTab'] );
-$enable_lightbox     = ( 'gallery' === $display_mode ) && ! empty( $attributes['enableLightbox'] ) && ! $enable_item_links;
+$show_title            = ! empty( $attributes['showTitle'] );
+$enable_item_links     = ! empty( $attributes['enableItemLinks'] );
+$open_links_new_tab    = ! empty( $attributes['openLinksInNewTab'] );
+$enable_lightbox       = ( 'gallery' === $display_mode ) && ! empty( $attributes['enableLightbox'] ) && ! $enable_item_links;
 $show_lightbox_counter = ! isset( $attributes['showLightboxCounter'] ) || ! empty( $attributes['showLightboxCounter'] );
 
 $shuffle_on_init = false;
@@ -224,7 +277,7 @@ if ( 'from_page' === $image_source ) {
 		? $attributes['itemOrder']
 		: 'random';
 
-	$raw_images = efc_resolve_from_page_images( $source_page_id, $source_anchor );
+	$raw_images = elementary_gallery_resolve_from_page_images( $source_page_id, $source_anchor );
 
 	if ( ! empty( $raw_images ) ) {
 		if ( 'reverse' === $item_order ) {
@@ -365,8 +418,16 @@ foreach ( $raw_images as $item ) {
 					$resolved_alt = trim( $item['alt'] );
 				}
 				$aria_label = ( '' !== $resolved_alt )
-					? sprintf( 'Open image in fullscreen: %s', $resolved_alt )
-					: sprintf( 'Open image %d in fullscreen', $valid_index );
+					? sprintf(
+						/* translators: %s: image alt text. */
+						__( 'Open image in fullscreen: %s', 'elementary-gallery' ),
+						$resolved_alt
+					)
+					: sprintf(
+						/* translators: %d: image position number. */
+						__( 'Open image %d in fullscreen', 'elementary-gallery' ),
+						$valid_index
+					);
 
 				$item_markups[] = sprintf(
 					'<div class="efc-gallery-item"><button type="button" class="efc-card efc-lightbox-trigger" data-efc-full-src="%s" data-efc-alt="%s" aria-label="%s">%s</button></div>',
@@ -409,22 +470,23 @@ $gap_mobile  = max( 0, min( 80, absint( $attributes['slideGapMobile'] ?? 12 ) ) 
 
 $enable_hover_zoom   = ! empty( $attributes['enableHoverZoom'] );
 $zoom_scale          = max( 1.01, min( 1.30, floatval( $attributes['zoomScale'] ?? 1.05 ) ) );
+$zoom_scale_css      = number_format( $zoom_scale, 2, '.', '' );
 $zoom_duration       = max( 100, min( 1000, absint( $attributes['zoomDuration'] ?? 300 ) ) );
 $image_border_radius = max( 0, min( 64, absint( $attributes['imageBorderRadius'] ?? 8 ) ) );
 $enable_image_shadow = ! empty( $attributes['enableImageShadow'] );
 
 $card_padding            = max( 0, min( 48, absint( $attributes['cardPadding'] ?? 0 ) ) );
-$card_bg_color           = $sanitize_color_value( $attributes['cardBgColor'] ?? null, 'transparent' );
-$card_border_color       = $sanitize_color_value( $attributes['cardBorderColor'] ?? null, 'transparent' );
-$card_border_hover_color = $sanitize_color_value( $attributes['cardBorderHoverColor'] ?? null, $card_border_color );
+$card_bg_color           = elementary_gallery_sanitize_color( $attributes['cardBgColor'] ?? null, 'transparent' );
+$card_border_color       = elementary_gallery_sanitize_color( $attributes['cardBorderColor'] ?? null, 'transparent' );
+$card_border_hover_color = elementary_gallery_sanitize_color( $attributes['cardBorderHoverColor'] ?? null, $card_border_color );
 $card_border_width       = max( 0, min( 8, absint( $attributes['cardBorderWidth'] ?? 0 ) ) );
 $card_border_radius      = max( 0, min( 64, absint( $attributes['cardBorderRadius'] ?? 12 ) ) );
 
 $title_align          = in_array( $attributes['titleAlign'] ?? 'center', array( 'left', 'center', 'right' ), true ) ? $attributes['titleAlign'] : 'center';
 $title_font_size      = max( 10, min( 40, absint( $attributes['titleFontSize'] ?? 16 ) ) );
 $title_font_weight    = in_array( $attributes['titleFontWeight'] ?? '500', array( '400', '500', '600', '700' ), true ) ? $attributes['titleFontWeight'] : '500';
-$title_color          = $sanitize_color_value( $attributes['titleColor'] ?? null, '#374151' );
-$title_hover_color    = $sanitize_color_value( $attributes['titleHoverColor'] ?? null, $title_color );
+$title_color          = elementary_gallery_sanitize_color( $attributes['titleColor'] ?? null, '#374151' );
+$title_hover_color    = elementary_gallery_sanitize_color( $attributes['titleHoverColor'] ?? null, $title_color );
 $title_spacing_top    = max( 0, min( 48, absint( $attributes['titleSpacingTop'] ?? 16 ) ) );
 $title_spacing_bottom = max( 0, min( 48, absint( $attributes['titleSpacingBottom'] ?? 4 ) ) );
 
@@ -471,14 +533,14 @@ $style_vars = array(
 	'--efc-title-spacing-top'       => $title_spacing_top . 'px',
 	'--efc-title-spacing-bottom'    => $title_spacing_bottom . 'px',
 	'--efc-object-fit'              => $object_fit,
-	'--efc-zoom-scale'              => (string) $zoom_scale,
+	'--efc-zoom-scale'              => $zoom_scale_css,
 	'--efc-zoom-duration'           => $zoom_duration . 'ms',
 );
 
 // Gallery Mode Output Path (Zero-JS when Lightbox is off; ~3 KB standalone Lightbox when enabled).
 if ( 'gallery' === $display_mode ) {
 	if ( $enable_lightbox ) {
-		wp_enqueue_script( 'efc-lightbox-view-script' );
+		wp_enqueue_script( 'elementary-gallery-lightbox-script' );
 	}
 
 	$inline_style = '';
@@ -490,7 +552,7 @@ if ( 'gallery' === $display_mode ) {
 		'class'      => implode( ' ', $classes ),
 		'style'      => $inline_style,
 		'role'       => 'region',
-		'aria-label' => 'Image gallery',
+		'aria-label' => __( 'Image gallery', 'elementary-gallery' ),
 	);
 
 	if ( $enable_lightbox ) {
@@ -512,8 +574,8 @@ if ( 'gallery' === $display_mode ) {
 }
 
 // Carousel Mode Path — Conditionally enqueue Swiper assets only when Carousel mode renders.
-wp_enqueue_style( 'efc-carousel-view-style' );
-wp_enqueue_script( 'efc-carousel-view-script' );
+wp_enqueue_style( 'elementary-gallery-view-style' );
+wp_enqueue_script( 'elementary-gallery-view-script' );
 
 $spv_desktop = max( 1, min( 8, absint( $attributes['slidesPerViewDesktop'] ?? 3 ) ) );
 $spv_tablet  = max( 1, min( 8, absint( $attributes['slidesPerViewTablet'] ?? 2 ) ) );
@@ -544,10 +606,11 @@ $arrow_size_desktop = max( 24, min( 72, absint( $attributes['arrowButtonSizeDesk
 $arrow_size_tablet  = max( 24, min( 72, absint( $attributes['arrowButtonSizeTablet'] ?? 40 ) ) );
 $arrow_size_mobile  = max( 24, min( 72, absint( $attributes['arrowButtonSizeMobile'] ?? 36 ) ) );
 
-$arrow_icon_desktop      = max( 12, min( 40, absint( $attributes['arrowIconSizeDesktop'] ?? 20 ) ) );
-$arrow_icon_tablet       = max( 12, min( 40, absint( $attributes['arrowIconSizeTablet'] ?? 18 ) ) );
-$arrow_icon_mobile       = max( 12, min( 40, absint( $attributes['arrowIconSizeMobile'] ?? 16 ) ) );
-$arrow_icon_stroke_width = max( 0.5, min( 4.0, floatval( $attributes['arrowIconStrokeWidth'] ?? 2 ) ) );
+$arrow_icon_desktop          = max( 12, min( 40, absint( $attributes['arrowIconSizeDesktop'] ?? 20 ) ) );
+$arrow_icon_tablet           = max( 12, min( 40, absint( $attributes['arrowIconSizeTablet'] ?? 18 ) ) );
+$arrow_icon_mobile           = max( 12, min( 40, absint( $attributes['arrowIconSizeMobile'] ?? 16 ) ) );
+$arrow_icon_stroke_width     = max( 0.5, min( 4.0, floatval( $attributes['arrowIconStrokeWidth'] ?? 2 ) ) );
+$arrow_icon_stroke_width_css = number_format( $arrow_icon_stroke_width, 2, '.', '' );
 
 $arrow_offset_desktop = max( 0, min( 48, absint( $attributes['arrowEdgeOffsetDesktop'] ?? 16 ) ) );
 $arrow_offset_tablet  = max( 0, min( 48, absint( $attributes['arrowEdgeOffsetTablet'] ?? 12 ) ) );
@@ -568,20 +631,20 @@ $autoplay_delay   = max( 1000, min( 15000, absint( $attributes['autoplayDelay'] 
 $transition_speed = max( 100, min( 2000, absint( $attributes['transitionSpeed'] ?? 500 ) ) );
 $pause_on_hover   = ! empty( $attributes['pauseOnHover'] );
 
-$arrow_icon_color         = $sanitize_color_value( $attributes['arrowIconColor'] ?? null, '#111111' );
-$arrow_icon_hover_color   = $sanitize_color_value( $attributes['arrowIconHoverColor'] ?? null, '#FFFFFF' );
-$arrow_bg_color           = $sanitize_color_value( $attributes['arrowBgColor'] ?? null, '#FFFFFF' );
-$arrow_bg_hover_color     = $sanitize_color_value( $attributes['arrowBgHoverColor'] ?? null, '#111111' );
-$arrow_border_color       = $sanitize_color_value( $attributes['arrowBorderColor'] ?? null, '#E5E7EB' );
-$arrow_border_hover_color = $sanitize_color_value( $attributes['arrowBorderHoverColor'] ?? null, '#111111' );
+$arrow_icon_color         = elementary_gallery_sanitize_color( $attributes['arrowIconColor'] ?? null, '#111111' );
+$arrow_icon_hover_color   = elementary_gallery_sanitize_color( $attributes['arrowIconHoverColor'] ?? null, '#FFFFFF' );
+$arrow_bg_color           = elementary_gallery_sanitize_color( $attributes['arrowBgColor'] ?? null, '#FFFFFF' );
+$arrow_bg_hover_color     = elementary_gallery_sanitize_color( $attributes['arrowBgHoverColor'] ?? null, '#111111' );
+$arrow_border_color       = elementary_gallery_sanitize_color( $attributes['arrowBorderColor'] ?? null, '#E5E7EB' );
+$arrow_border_hover_color = elementary_gallery_sanitize_color( $attributes['arrowBorderHoverColor'] ?? null, '#111111' );
 $arrow_border_width       = max( 0, min( 6, absint( $attributes['arrowBorderWidth'] ?? 1 ) ) );
 $arrow_border_radius      = max( 0, min( 50, absint( $attributes['arrowBorderRadius'] ?? 50 ) ) );
 
 $dot_size           = max( 4, min( 20, absint( $attributes['dotSize'] ?? 8 ) ) );
 $dot_spacing        = max( 2, min( 24, absint( $attributes['dotSpacing'] ?? 8 ) ) );
 $dot_top_spacing    = max( 0, min( 48, absint( $attributes['dotTopSpacing'] ?? 16 ) ) );
-$dot_inactive_color = $sanitize_color_value( $attributes['dotInactiveColor'] ?? null, '#D1D5DB' );
-$dot_active_color   = $sanitize_color_value( $attributes['dotActiveColor'] ?? null, '#111111' );
+$dot_inactive_color = elementary_gallery_sanitize_color( $attributes['dotInactiveColor'] ?? null, '#D1D5DB' );
+$dot_active_color   = elementary_gallery_sanitize_color( $attributes['dotActiveColor'] ?? null, '#111111' );
 
 $carousel_vars = array(
 	'--efc-spv-desktop'              => (string) $spv_desktop,
@@ -599,7 +662,7 @@ $carousel_vars = array(
 	'--efc-arrow-icon-desktop'       => $arrow_icon_desktop . 'px',
 	'--efc-arrow-icon-tablet'        => $arrow_icon_tablet . 'px',
 	'--efc-arrow-icon-mobile'        => $arrow_icon_mobile . 'px',
-	'--efc-arrow-stroke-width'       => (string) $arrow_icon_stroke_width,
+	'--efc-arrow-stroke-width'       => $arrow_icon_stroke_width_css,
 	'--efc-transition-speed'         => $transition_speed . 'ms',
 	'--efc-arrow-color'              => $arrow_icon_color,
 	'--efc-arrow-hover-color'        => $arrow_icon_hover_color,
@@ -681,7 +744,7 @@ $wrapper_attributes = get_block_wrapper_attributes(
 		'style'                => $inline_style,
 		'role'                 => 'region',
 		'aria-roledescription' => 'carousel',
-		'aria-label'           => 'Image carousel gallery',
+		'aria-label'           => __( 'Image carousel gallery', 'elementary-gallery' ),
 		'data-efc-config'      => wp_json_encode( $frontend_config ),
 	)
 );
@@ -695,14 +758,14 @@ $wrapper_attributes = get_block_wrapper_attributes(
 				</div>
 			</div>
 			<?php if ( $any_arrows_enabled ) : ?>
-				<button type="button" class="efc-arrow efc-arrow--prev" aria-label="Previous slide">
+				<button type="button" class="efc-arrow efc-arrow--prev" aria-label="<?php echo esc_attr__( 'Previous slide', 'elementary-gallery' ); ?>">
 					<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-						<path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="<?php echo esc_attr( (string) $arrow_icon_stroke_width ); ?>" stroke-linecap="round" stroke-linejoin="round" />
+						<path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="<?php echo esc_attr( $arrow_icon_stroke_width_css ); ?>" stroke-linecap="round" stroke-linejoin="round" />
 					</svg>
 				</button>
-				<button type="button" class="efc-arrow efc-arrow--next" aria-label="Next slide">
+				<button type="button" class="efc-arrow efc-arrow--next" aria-label="<?php echo esc_attr__( 'Next slide', 'elementary-gallery' ); ?>">
 					<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-						<path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="<?php echo esc_attr( (string) $arrow_icon_stroke_width ); ?>" stroke-linecap="round" stroke-linejoin="round" />
+						<path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="<?php echo esc_attr( $arrow_icon_stroke_width_css ); ?>" stroke-linecap="round" stroke-linejoin="round" />
 					</svg>
 				</button>
 			<?php endif; ?>

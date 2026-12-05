@@ -9,6 +9,7 @@
  * Author:            Elementary Agency
  * Author URI:        https://elementary.com.tr
  * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       elementary-gallery
  */
 
@@ -20,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Registers conditional frontend assets (Swiper for Carousel mode, Lightbox for Gallery mode)
  * and registers the Elementary FSE Carousel dynamic block.
  */
-function efc_register_carousel_block(): void {
+function elementary_gallery_register_block(): void {
 	$build_dir = __DIR__ . '/build';
 	$build_url = plugin_dir_url( __FILE__ ) . 'build';
 
@@ -34,7 +35,7 @@ function efc_register_carousel_block(): void {
 
 	if ( file_exists( $build_dir . '/view.js' ) ) {
 		wp_register_script(
-			'efc-carousel-view-script',
+			'elementary-gallery-view-script',
 			$build_url . '/view.js',
 			$view_asset['dependencies'],
 			$view_asset['version'],
@@ -44,12 +45,12 @@ function efc_register_carousel_block(): void {
 
 	if ( file_exists( $build_dir . '/view.css' ) ) {
 		wp_register_style(
-			'efc-carousel-view-style',
+			'elementary-gallery-view-style',
 			$build_url . '/view.css',
 			array(),
 			$view_asset['version']
 		);
-		wp_style_add_data( 'efc-carousel-view-style', 'rtl', 'replace' );
+		wp_style_add_data( 'elementary-gallery-view-style', 'rtl', 'replace' );
 	}
 
 	$lightbox_asset_path = $build_dir . '/lightbox.asset.php';
@@ -62,7 +63,7 @@ function efc_register_carousel_block(): void {
 
 	if ( file_exists( $build_dir . '/lightbox.js' ) ) {
 		wp_register_script(
-			'efc-lightbox-view-script',
+			'elementary-gallery-lightbox-script',
 			$build_url . '/lightbox.js',
 			$lightbox_asset['dependencies'],
 			$lightbox_asset['version'],
@@ -74,4 +75,4 @@ function efc_register_carousel_block(): void {
 		register_block_type( $build_dir );
 	}
 }
-add_action( 'init', 'efc_register_carousel_block' );
+add_action( 'init', 'elementary_gallery_register_block' );
