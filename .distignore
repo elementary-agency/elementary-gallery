@@ -1,0 +1,12 @@
+/.git
+/.github
+/.gitignore
+/.distignore
+/.wordpress-org
+/node_modules
+/src
+/bin
+package.json
+package-lock.json
+README.md
+*.zip
