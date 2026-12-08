@@ -2,9 +2,9 @@
 Contributors: elementaryagency
 Tags: gallery, carousel, slider, lightbox, fse
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,6 +36,14 @@ https://github.com/elementary-agency/elementary-gallery
 3. Insert the **Elementary Gallery** block inside the Block Editor or Site Editor.
 
 == Changelog ==
+
+= 2.2.1 =
+* Tested and verified full compatibility with WordPress 7.2.
+* Replaced deprecated `ButtonGroup` usage in block inspector controls with accessible state switchers.
+
+= 2.2.0 =
+* Added card frame styling controls, editable card titles and optional per-card custom links.
+* Hardened server-side color sanitization, escaping and WordPress.org Plugin Check compliance.
 
 = 2.1.0 =
 * Added optional zero-dependency fullscreen lightbox with keyboard navigation, touch swipe and image counter for Gallery mode.

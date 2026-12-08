@@ -1,7 +1,7 @@
 {
 	"apiVersion": 3,
 	"name": "elementary/fse-carousel",
-	"version": "2.2.0",
+	"version": "2.2.1",
 	"title": "Elementary Gallery",
 	"category": "media",
 	"description": "Responsive image carousel, mosaic/grid gallery and lightbox built natively for Full Site Editing.",

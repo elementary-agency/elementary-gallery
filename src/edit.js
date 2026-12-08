@@ -1,5 +1,5 @@
 /**
- * Elementary FSE Carousel — Block Editor Component (v2.2.0).
+ * Elementary FSE Carousel — Block Editor Component (v2.2.1).
  */
 import { __, sprintf } from '@wordpress/i18n';
 import { useState, useEffect, useMemo } from '@wordpress/element';
@@ -20,7 +20,6 @@ import {
 	SelectControl,
 	TextControl,
 	Button,
-	ButtonGroup,
 	ToolbarGroup,
 	ToolbarButton,
 	Dropdown,
@@ -264,7 +263,9 @@ function isTransparentColor( colorValue ) {
  */
 function buildEditorColorPalettes( blockEditorSettings ) {
 	const rawFeaturesPalette =
-		blockEditorSettings?.__experimentalFeatures?.color?.palette || {};
+		blockEditorSettings?.color?.palette ||
+		blockEditorSettings?.__experimentalFeatures?.color?.palette ||
+		{};
 
 	const normalizeList = ( list ) => {
 		if ( ! Array.isArray( list ) ) {
@@ -694,30 +695,33 @@ export default function Edit( { attributes, setAttributes } ) {
 		( select ) => {
 			let currentDevice = 'Desktop';
 			const editorStore = select( 'core/editor' );
-			const editPostStore = select( 'core/edit-post' );
-			const editSiteStore = select( 'core/edit-site' );
 
 			if (
 				editorStore &&
 				typeof editorStore.getDeviceType === 'function'
 			) {
 				currentDevice = editorStore.getDeviceType() || 'Desktop';
-			} else if (
-				editPostStore &&
-				typeof editPostStore.__experimentalGetPreviewDeviceType ===
-					'function'
-			) {
-				currentDevice =
-					editPostStore.__experimentalGetPreviewDeviceType() ||
-					'Desktop';
-			} else if (
-				editSiteStore &&
-				typeof editSiteStore.__experimentalGetPreviewDeviceType ===
-					'function'
-			) {
-				currentDevice =
-					editSiteStore.__experimentalGetPreviewDeviceType() ||
-					'Desktop';
+			} else {
+				const editPostStore = select( 'core/edit-post' );
+				const editSiteStore = select( 'core/edit-site' );
+
+				if (
+					editPostStore &&
+					typeof editPostStore.__experimentalGetPreviewDeviceType ===
+						'function'
+				) {
+					currentDevice =
+						editPostStore.__experimentalGetPreviewDeviceType() ||
+						'Desktop';
+				} else if (
+					editSiteStore &&
+					typeof editSiteStore.__experimentalGetPreviewDeviceType ===
+						'function'
+				) {
+					currentDevice =
+						editSiteStore.__experimentalGetPreviewDeviceType() ||
+						'Desktop';
+				}
 			}
 
 			const normalizedDevice = [ 'Desktop', 'Tablet', 'Mobile' ].includes(
@@ -2241,13 +2245,21 @@ export default function Edit( { attributes, setAttributes } ) {
 					/>
 
 					<div className="efc-state-tabs">
-						<ButtonGroup>
+						<div
+							role="group"
+							className="components-button-group"
+							aria-label={ __(
+								'Card color state',
+								'elementary-gallery'
+							) }
+						>
 							<Button
 								variant={
 									cardColorTab === 'normal'
 										? 'primary'
 										: 'secondary'
 								}
+								aria-pressed={ cardColorTab === 'normal' }
 								onClick={ () => setCardColorTab( 'normal' ) }
 							>
 								{ __( 'Normal', 'elementary-gallery' ) }
@@ -2258,11 +2270,12 @@ export default function Edit( { attributes, setAttributes } ) {
 										? 'primary'
 										: 'secondary'
 								}
+								aria-pressed={ cardColorTab === 'hover' }
 								onClick={ () => setCardColorTab( 'hover' ) }
 							>
 								{ __( 'Hover', 'elementary-gallery' ) }
 							</Button>
-						</ButtonGroup>
+						</div>
 					</div>
 
 					{ cardColorTab === 'normal' ? (
@@ -2495,12 +2508,22 @@ export default function Edit( { attributes, setAttributes } ) {
 								step={ 1 }
 							/>
 							<div className="efc-state-tabs">
-								<ButtonGroup>
+								<div
+									role="group"
+									className="components-button-group"
+									aria-label={ __(
+										'Arrow color state',
+										'elementary-gallery'
+									) }
+								>
 									<Button
 										variant={
 											arrowColorTab === 'normal'
 												? 'primary'
 												: 'secondary'
+										}
+										aria-pressed={
+											arrowColorTab === 'normal'
 										}
 										onClick={ () =>
 											setArrowColorTab( 'normal' )
@@ -2517,6 +2540,9 @@ export default function Edit( { attributes, setAttributes } ) {
 												? 'primary'
 												: 'secondary'
 										}
+										aria-pressed={
+											arrowColorTab === 'hover'
+										}
 										onClick={ () =>
 											setArrowColorTab( 'hover' )
 										}
@@ -2526,7 +2552,7 @@ export default function Edit( { attributes, setAttributes } ) {
 											'elementary-gallery'
 										) }
 									</Button>
-								</ButtonGroup>
+								</div>
 							</div>
 							{ arrowColorTab === 'normal' ? (
 								<div className="efc-color-group">
