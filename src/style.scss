@@ -1,11 +1,23 @@
 /**
- * Shared Frontend & Editor Styles — Elementary FSE Carousel (v2.2.0, efc- namespace).
+ * Shared Frontend & Editor Styles — Elementary Gallery (v2.2.2, efc- namespace).
  * Fixed Breakpoints: Mobile (0-767px), Tablet (768-1024px), Desktop (1025px+).
  */
+:where(.is-layout-flex) > .wp-block-elementary-fse-carousel.alignfull {
+	width: 100%;
+	flex: 1 1 auto;
+}
+
 .wp-block-elementary-fse-carousel {
 	box-sizing: border-box;
 	position: relative;
+	width: 100%;
 	max-width: 100%;
+	min-width: 0;
+
+	&.alignfull {
+		width: auto;
+		max-width: none;
+	}
 
 	*,
 	*::before,
@@ -16,6 +28,7 @@
 	// Frontend-only responsive variable mapping (isolated from .efc-editor-root so Gutenberg D/T/M switcher works at any window width).
 	&:not(.efc-editor-root) {
 		@media (min-width: 1025px) {
+			--efc-width: var(--efc-width-desktop, 100%);
 			--efc-cols: var(--efc-cols-desktop, 4);
 			--efc-spv: var(--efc-spv-desktop, 3);
 			--efc-gap: var(--efc-gap-desktop, 24px);
@@ -34,6 +47,7 @@
 		}
 
 		@media (min-width: 768px) and (max-width: 1024px) {
+			--efc-width: var(--efc-width-tablet, 100%);
 			--efc-cols: var(--efc-cols-tablet, 2);
 			--efc-spv: var(--efc-spv-tablet, 2);
 			--efc-gap: var(--efc-gap-tablet, 16px);
@@ -52,6 +66,7 @@
 		}
 
 		@media (max-width: 767px) {
+			--efc-width: var(--efc-width-mobile, 100%);
 			--efc-cols: var(--efc-cols-mobile, 1);
 			--efc-spv: var(--efc-spv-mobile, 1);
 			--efc-gap: var(--efc-gap-mobile, 12px);
@@ -68,6 +83,15 @@
 				display: none !important;
 			}
 		}
+	}
+
+	// Centered Percentage Container Shells (Gallery & Carousel)
+	.efc-gallery-shell,
+	.efc-carousel-shell {
+		width: var(--efc-width, 100%);
+		max-width: 100%;
+		min-width: 0;
+		margin-inline: auto;
 	}
 
 	// Shared Card, Media & Title Rules
@@ -142,9 +166,14 @@
 		transition: color 0.2s ease;
 	}
 
-	// Interactive Lightbox Trigger Reset (prevents theme button padding/background bleed)
+	// Interactive Lightbox Trigger Reset (prevents theme button typography/padding/background bleed)
 	button.efc-lightbox-trigger {
 		appearance: none;
+		width: 100%;
+		font: inherit;
+		color: inherit;
+		letter-spacing: inherit;
+		text-transform: none;
 		padding: var(--efc-card-padding, 0px);
 		margin: 0;
 		border: var(--efc-card-border-width, 0px) solid
@@ -203,11 +232,6 @@
 
 	// Frontend Static Gallery Mode: Breakpoint-isolated Mosaic (column-count) vs Fixed Grid
 	&:not(.efc-editor-root).efc-mode-gallery {
-		.efc-gallery-shell {
-			width: 100%;
-			max-width: 100%;
-		}
-
 		@media (min-width: 1025px) {
 			&.efc-ratio-mosaic-desktop {
 				.efc-gallery-track {
@@ -318,11 +342,6 @@
 	}
 
 	// Carousel Mode Structure & Zero-CLS Protection
-	.efc-carousel-shell {
-		width: 100%;
-		max-width: 100%;
-	}
-
 	.efc-carousel-stage {
 		position: relative;
 		width: 100%;

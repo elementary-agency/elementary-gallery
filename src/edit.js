@@ -586,6 +586,9 @@ function ThemeColorControl( {
 
 export default function Edit( { attributes, setAttributes } ) {
 	const {
+		widthDesktop,
+		widthTablet,
+		widthMobile,
 		displayMode,
 		imageSource,
 		sourcePageId,
@@ -1089,6 +1092,7 @@ export default function Edit( { attributes, setAttributes } ) {
 	const activeArrowPosition = getResponsiveValue( 'arrowPosition' );
 	const activeShowDots = getResponsiveValue( 'showDots' );
 	const activeColumns = getResponsiveValue( 'columns' );
+	const activeWidth = getResponsiveValue( 'width' ) ?? 100;
 
 	const imageCount = Array.isArray( displayedImages )
 		? displayedImages.length
@@ -1260,6 +1264,9 @@ export default function Edit( { attributes, setAttributes } ) {
 			: effectiveTitleColor;
 
 	const cssVariables = {
+		'--efc-width-desktop': `${ widthDesktop ?? 100 }%`,
+		'--efc-width-tablet': `${ widthTablet ?? 100 }%`,
+		'--efc-width-mobile': `${ widthMobile ?? 100 }%`,
 		'--efc-cols-desktop': String( columnsDesktop ),
 		'--efc-cols-tablet': String( columnsTablet ),
 		'--efc-cols-mobile': String( columnsMobile ),
@@ -1347,9 +1354,7 @@ export default function Edit( { attributes, setAttributes } ) {
 			: 'efc-ratio-fixed-mobile',
 		enableHoverZoom ? 'efc-has-hover-zoom' : '',
 		enableImageShadow ? 'efc-has-image-shadow' : '',
-		isGalleryMode && enableLightbox && ! enableItemLinks
-			? 'efc-has-lightbox'
-			: '',
+		enableLightbox && ! enableItemLinks ? 'efc-has-lightbox' : '',
 		activeRatioIsFixed ? 'efc-has-aspect-ratio' : '',
 	]
 		.filter( Boolean )
@@ -1856,10 +1861,7 @@ export default function Edit( { attributes, setAttributes } ) {
 					initialOpen={ true }
 				>
 					<SelectControl
-						label={ __(
-							'Display Mode',
-							'elementary-gallery'
-						) }
+						label={ __( 'Display Mode', 'elementary-gallery' ) }
 						value={ displayMode }
 						options={ DISPLAY_MODE_OPTIONS }
 						onChange={ ( value ) =>
@@ -1867,64 +1869,50 @@ export default function Edit( { attributes, setAttributes } ) {
 						}
 					/>
 
-					{ isGalleryMode ? (
-						<>
-							<RangeControl
-								label={
-									<ResponsiveLabel
-										label={ __(
-											'Columns',
-											'elementary-gallery'
-										) }
-										activeDevice={ activeDevice }
-										onSelectDevice={ setPreviewDevice }
-									/>
-								}
-								value={ activeColumns }
-								onChange={ ( value ) =>
-									setResponsiveValue( 'columns', value )
-								}
-								min={ 1 }
-								max={ 8 }
-								step={ 1 }
-							/>
-							<ToggleControl
+					<RangeControl
+						label={
+							<ResponsiveLabel
 								label={ __(
-									'Enable Lightbox',
+									'Container Width (%)',
 									'elementary-gallery'
 								) }
-								help={
-									enableItemLinks
-										? __(
-												'Lightbox is paused while Card Links are enabled.',
-												'elementary-gallery'
-										  )
-										: __(
-												'Opens full-resolution images in a keyboard and touch-enabled fullscreen viewer.',
-												'elementary-gallery'
-										  )
-								}
-								disabled={ Boolean( enableItemLinks ) }
-								checked={ Boolean( enableLightbox ) }
-								onChange={ ( value ) =>
-									setAttributes( { enableLightbox: value } )
-								}
+								activeDevice={ activeDevice }
+								onSelectDevice={ setPreviewDevice }
 							/>
-							{ enableLightbox && ! enableItemLinks && (
-								<ToggleControl
+						}
+						value={ activeWidth }
+						onChange={ ( value ) =>
+							setResponsiveValue( 'width', value ?? 100 )
+						}
+						min={ 10 }
+						max={ 100 }
+						step={ 1 }
+						help={ __(
+							'Percentage of the parent container width, automatically centered.',
+							'elementary-gallery'
+						) }
+					/>
+
+					{ isGalleryMode ? (
+						<RangeControl
+							label={
+								<ResponsiveLabel
 									label={ __(
-										'Show Image Counter',
+										'Columns',
 										'elementary-gallery'
 									) }
-									checked={ showLightboxCounter !== false }
-									onChange={ ( value ) =>
-										setAttributes( {
-											showLightboxCounter: value,
-										} )
-									}
+									activeDevice={ activeDevice }
+									onSelectDevice={ setPreviewDevice }
 								/>
-							) }
-						</>
+							}
+							value={ activeColumns }
+							onChange={ ( value ) =>
+								setResponsiveValue( 'columns', value )
+							}
+							min={ 1 }
+							max={ 8 }
+							step={ 1 }
+						/>
 					) : (
 						<>
 							<RangeControl
@@ -1969,6 +1957,40 @@ export default function Edit( { attributes, setAttributes } ) {
 								step={ 1 }
 							/>
 						</>
+					) }
+
+					<ToggleControl
+						label={ __( 'Enable Lightbox', 'elementary-gallery' ) }
+						help={
+							enableItemLinks
+								? __(
+										'Lightbox is paused while Card Links are enabled.',
+										'elementary-gallery'
+								  )
+								: __(
+										'Opens full-resolution images in a keyboard and touch-enabled fullscreen viewer.',
+										'elementary-gallery'
+								  )
+						}
+						disabled={ Boolean( enableItemLinks ) }
+						checked={ Boolean( enableLightbox ) }
+						onChange={ ( value ) =>
+							setAttributes( { enableLightbox: value } )
+						}
+					/>
+					{ enableLightbox && ! enableItemLinks && (
+						<ToggleControl
+							label={ __(
+								'Show Image Counter',
+								'elementary-gallery'
+							) }
+							checked={ showLightboxCounter !== false }
+							onChange={ ( value ) =>
+								setAttributes( {
+									showLightboxCounter: value,
+								} )
+							}
+						/>
 					) }
 				</PanelBody>
 

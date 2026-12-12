@@ -1,10 +1,11 @@
 /**
- * Editor-only UI & Synced Device Preview Styles — Elementary FSE Carousel (v2.2.0).
+ * Editor-only UI & Synced Device Preview Styles — Elementary Gallery (v2.2.2).
  */
 .wp-block-elementary-fse-carousel.efc-editor-root {
 	min-height: 80px;
 
 	&[data-efc-preview-device="desktop"] {
+		--efc-width: var(--efc-width-desktop, 100%);
 		--efc-spv: var(--efc-spv-desktop, 3);
 		--efc-cols: var(--efc-cols-desktop, 4);
 		--efc-gap: var(--efc-gap-desktop, 24px);
@@ -16,6 +17,7 @@
 	}
 
 	&[data-efc-preview-device="tablet"] {
+		--efc-width: var(--efc-width-tablet, 100%);
 		--efc-spv: var(--efc-spv-tablet, 2);
 		--efc-cols: var(--efc-cols-tablet, 2);
 		--efc-gap: var(--efc-gap-tablet, 16px);
@@ -27,6 +29,7 @@
 	}
 
 	&[data-efc-preview-device="mobile"] {
+		--efc-width: var(--efc-width-mobile, 100%);
 		--efc-spv: var(--efc-spv-mobile, 1);
 		--efc-cols: var(--efc-cols-mobile, 1);
 		--efc-gap: var(--efc-gap-mobile, 12px);
@@ -67,10 +70,6 @@
 
 	// Editor Gallery Preview: Mosaic (column-count) when active device ratio is Original, Grid when fixed.
 	&.efc-mode-gallery {
-		.efc-gallery-shell {
-			width: 100%;
-		}
-
 		&[data-efc-preview-device="desktop"].efc-ratio-mosaic-desktop,
 		&[data-efc-preview-device="tablet"].efc-ratio-mosaic-tablet,
 		&[data-efc-preview-device="mobile"].efc-ratio-mosaic-mobile {

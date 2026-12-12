@@ -1,7 +1,7 @@
 {
 	"apiVersion": 3,
 	"name": "elementary/fse-carousel",
-	"version": "2.2.1",
+	"version": "2.2.2",
 	"title": "Elementary Gallery",
 	"category": "media",
 	"description": "Responsive image carousel, mosaic/grid gallery and lightbox built natively for Full Site Editing.",
@@ -18,6 +18,22 @@
 		"html": false
 	},
 	"attributes": {
+		"align": {
+			"type": "string",
+			"default": "full"
+		},
+		"widthDesktop": {
+			"type": "number",
+			"default": 100
+		},
+		"widthTablet": {
+			"type": "number",
+			"default": 100
+		},
+		"widthMobile": {
+			"type": "number",
+			"default": 100
+		},
 		"displayMode": {
 			"type": "string",
 			"default": "carousel"

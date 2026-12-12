@@ -1,6 +1,6 @@
 /**
- * Elementary FSE Carousel — Zero-Dependency Accessible Lightbox Controller (v2.1.0).
- * Loaded conditionally only on pages containing a Gallery block with Enable Lightbox turned on.
+ * Elementary Gallery — Zero-Dependency Accessible Lightbox Controller (v2.2.2).
+ * Loaded conditionally only when Enable Lightbox is active in Gallery or Carousel mode.
  */
 
 let overlayEl = null;
@@ -86,7 +86,7 @@ function stepSlide( delta ) {
 }
 
 /**
- * Closes the lightbox modal and restores scroll and keyboard focus.
+ * Closes the lightbox modal and restores scroll and keyboard focus without jumping the viewport.
  */
 function closeLightbox() {
 	if ( ! overlayEl || overlayEl.hidden ) {
@@ -101,11 +101,14 @@ function closeLightbox() {
 	imgEl.removeAttribute( 'src' );
 	activeItems = [];
 
+	document.dispatchEvent( new window.CustomEvent( 'efc:lightbox-close' ) );
+
 	if (
 		lastFocusedTrigger &&
+		lastFocusedTrigger.isConnected &&
 		typeof lastFocusedTrigger.focus === 'function'
 	) {
-		lastFocusedTrigger.focus();
+		lastFocusedTrigger.focus( { preventScroll: true } );
 	}
 	lastFocusedTrigger = null;
 }
@@ -271,7 +274,7 @@ function ensureLightboxDom() {
 }
 
 /**
- * Opens the lightbox for a specific gallery block and starting slide index.
+ * Opens the lightbox for a specific gallery/carousel block and starting slide index.
  *
  * @param {Array}       items       Array of { src, alt } objects.
  * @param {number}      startIndex  Clicked item index.
@@ -290,8 +293,9 @@ function openLightbox( items, startIndex, counterFlag, triggerEl ) {
 	showCounter = counterFlag;
 	lastFocusedTrigger = triggerEl || null;
 
+	document.dispatchEvent( new window.CustomEvent( 'efc:lightbox-open' ) );
+
 	overlayEl.hidden = false;
-	// Trigger CSS fade-in on next frame.
 	window.requestAnimationFrame( () => {
 		if ( overlayEl ) {
 			overlayEl.classList.add( 'is-open' );
@@ -302,13 +306,67 @@ function openLightbox( items, startIndex, counterFlag, triggerEl ) {
 	document.addEventListener( 'keydown', handleKeyDown );
 
 	renderCurrentSlide();
-	closeBtn.focus();
+	closeBtn.focus( { preventScroll: true } );
 }
 
 /**
- * Binds click listeners to a single Lightbox-enabled Gallery block.
+ * Resolves deduplicated, canonically ordered lightbox trigger buttons inside a Gallery or Carousel block.
+ * Filters out Swiper duplicate clones and sorts by post-shuffle logical slide order when in Carousel mode.
  *
- * @param {HTMLElement} galleryRoot Gallery block wrapper element.
+ * @param {HTMLElement} galleryRoot Block wrapper element.
+ * @return {HTMLElement[]} Ordered array of unique trigger buttons.
+ */
+function resolveOrderedTriggers( galleryRoot ) {
+	const rawTriggers = Array.from(
+		galleryRoot.querySelectorAll( '.efc-lightbox-trigger' )
+	).filter( ( btn ) => ! btn.closest( '.swiper-slide-duplicate' ) );
+
+	if ( rawTriggers.length <= 1 ) {
+		return rawTriggers;
+	}
+
+	const hasCarouselOrder = rawTriggers.some( ( btn ) => {
+		const slide = btn.closest( '.swiper-slide' );
+		return slide && slide.dataset.efcOrder !== undefined;
+	} );
+
+	if ( ! hasCarouselOrder ) {
+		return rawTriggers;
+	}
+
+	const seenOrders = new Set();
+	const orderedUnique = [];
+
+	rawTriggers
+		.slice()
+		.sort( ( a, b ) => {
+			const orderA = Number(
+				a.closest( '.swiper-slide' )?.dataset.efcOrder ?? 0
+			);
+			const orderB = Number(
+				b.closest( '.swiper-slide' )?.dataset.efcOrder ?? 0
+			);
+			return orderA - orderB;
+		} )
+		.forEach( ( btn ) => {
+			const orderKey =
+				btn.closest( '.swiper-slide' )?.dataset.efcOrder ?? '';
+			if ( orderKey !== '' ) {
+				if ( seenOrders.has( orderKey ) ) {
+					return;
+				}
+				seenOrders.add( orderKey );
+			}
+			orderedUnique.push( btn );
+		} );
+
+	return orderedUnique;
+}
+
+/**
+ * Binds delegated click & drag-guard listeners to a Lightbox-enabled Gallery or Carousel block.
+ *
+ * @param {HTMLElement} galleryRoot Block wrapper element.
  */
 function initGalleryLightbox( galleryRoot ) {
 	if ( galleryRoot.dataset.efcLightboxReady === 'true' ) {
@@ -316,41 +374,96 @@ function initGalleryLightbox( galleryRoot ) {
 	}
 	galleryRoot.dataset.efcLightboxReady = 'true';
 
-	const triggers = Array.from(
-		galleryRoot.querySelectorAll( '.efc-lightbox-trigger' )
-	);
-	if ( triggers.length === 0 ) {
-		return;
-	}
+	let downX = null;
+	let downY = null;
+	let wasDragged = false;
 
-	const counterEnabled =
-		galleryRoot.getAttribute( 'data-efc-lightbox-counter' ) !== 'false';
-
-	const items = triggers.map( ( btn ) => {
-		const fallbackImg = btn.querySelector( 'img' );
-		return {
-			src:
-				btn.getAttribute( 'data-efc-full-src' ) ||
-				fallbackImg?.currentSrc ||
-				fallbackImg?.src ||
-				'',
-			alt:
-				btn.getAttribute( 'data-efc-alt' ) ||
-				fallbackImg?.alt ||
-				'',
-		};
+	galleryRoot.addEventListener( 'pointerdown', ( event ) => {
+		downX = event.clientX;
+		downY = event.clientY;
+		wasDragged = false;
 	} );
 
-	triggers.forEach( ( btn, index ) => {
-		btn.addEventListener( 'click', ( event ) => {
+	galleryRoot.addEventListener( 'pointermove', ( event ) => {
+		if ( downX === null || downY === null || wasDragged ) {
+			return;
+		}
+		if (
+			Math.abs( event.clientX - downX ) > 8 ||
+			Math.abs( event.clientY - downY ) > 8
+		) {
+			wasDragged = true;
+		}
+	} );
+
+	const clearPointer = () => {
+		downX = null;
+		downY = null;
+	};
+
+	galleryRoot.addEventListener( 'pointerup', clearPointer );
+	galleryRoot.addEventListener( 'pointercancel', clearPointer );
+
+	galleryRoot.addEventListener( 'click', ( event ) => {
+		const triggerBtn = event.target.closest( '.efc-lightbox-trigger' );
+		if ( ! triggerBtn || ! galleryRoot.contains( triggerBtn ) ) {
+			return;
+		}
+
+		// Suppress accidental click after mouse drag or touch swipe on carousels.
+		if ( wasDragged && event.detail !== 0 ) {
+			wasDragged = false;
 			event.preventDefault();
-			openLightbox( items, index, counterEnabled, btn );
+			return;
+		}
+		wasDragged = false;
+		event.preventDefault();
+
+		const orderedTriggers = resolveOrderedTriggers( galleryRoot );
+		if ( orderedTriggers.length === 0 ) {
+			return;
+		}
+
+		let startIndex = orderedTriggers.indexOf( triggerBtn );
+		if ( startIndex === -1 ) {
+			const clickedOrder =
+				triggerBtn.closest( '.swiper-slide' )?.dataset.efcOrder;
+			if ( clickedOrder !== undefined ) {
+				startIndex = orderedTriggers.findIndex(
+					( btn ) =>
+						btn.closest( '.swiper-slide' )?.dataset.efcOrder ===
+						clickedOrder
+				);
+			}
+		}
+		if ( startIndex === -1 ) {
+			startIndex = 0;
+		}
+
+		const items = orderedTriggers.map( ( btn ) => {
+			const fallbackImg = btn.querySelector( 'img' );
+			return {
+				src:
+					btn.getAttribute( 'data-efc-full-src' ) ||
+					fallbackImg?.currentSrc ||
+					fallbackImg?.src ||
+					'',
+				alt:
+					btn.getAttribute( 'data-efc-alt' ) ||
+					fallbackImg?.alt ||
+					'',
+			};
 		} );
+
+		const counterEnabled =
+			galleryRoot.getAttribute( 'data-efc-lightbox-counter' ) !== 'false';
+
+		openLightbox( items, startIndex, counterEnabled, triggerBtn );
 	} );
 }
 
 /**
- * Discovers all Lightbox-enabled Gallery blocks on the page.
+ * Discovers all Lightbox-enabled Gallery and Carousel blocks on the page.
  */
 function initAllLightboxes() {
 	const galleries = document.querySelectorAll(

@@ -1,5 +1,5 @@
 /**
- * Elementary FSE Carousel — Modular Swiper Frontend Controller (v2.0.0).
+ * Elementary Gallery — Modular Swiper Frontend Controller (v2.2.2).
  * Breakpoints: Mobile (0-767px), Tablet (768-1024px), Desktop (1025px+).
  */
 import Swiper from 'swiper';
@@ -72,7 +72,7 @@ function shuffleSlidesOnInit( viewportEl ) {
 }
 
 /**
- * Initializes a single Elementary FSE Carousel block instance.
+ * Initializes a single Elementary Gallery carousel block instance.
  *
  * @param {HTMLElement} rootEl Block root wrapper element.
  */
@@ -110,8 +110,21 @@ function initCarouselInstance( rootEl ) {
 		shuffleSlidesOnInit( viewportEl );
 	}
 
+	// Stamp canonical logical order after optional shuffle so Lightbox and breakpoint remounts stay synced.
+	const wrapperEl = viewportEl.querySelector( '.swiper-wrapper' );
+	const canonicalSlides = wrapperEl
+		? Array.from( wrapperEl.children ).filter( ( node ) =>
+				node.classList.contains( 'swiper-slide' )
+		  )
+		: [];
+
+	canonicalSlides.forEach( ( slideNode, index ) => {
+		slideNode.dataset.efcOrder = String( index );
+	} );
+
 	let swiperInstance = null;
 	let currentBreakpoint = null;
+	let isLightboxOpen = false;
 
 	const mountForBreakpoint = ( breakpointKey ) => {
 		const profile = config[ breakpointKey ] || config.desktop;
@@ -122,6 +135,15 @@ function initCarouselInstance( rootEl ) {
 		if ( swiperInstance ) {
 			swiperInstance.destroy( true, true );
 			swiperInstance = null;
+
+			// Restore canonical slide sequence in case Swiper v11 loop mutated DOM order.
+			if ( wrapperEl && canonicalSlides.length > 1 ) {
+				const fragment = document.createDocumentFragment();
+				canonicalSlides.forEach( ( slideNode ) => {
+					fragment.appendChild( slideNode );
+				} );
+				wrapperEl.appendChild( fragment );
+			}
 		}
 
 		const spv = Math.max( 1, Number( profile.slidesPerView ) || 1 );
@@ -195,6 +217,10 @@ function initCarouselInstance( rootEl ) {
 				  }
 				: false,
 		} );
+
+		if ( isLightboxOpen && swiperInstance?.autoplay ) {
+			swiperInstance.autoplay.stop();
+		}
 	};
 
 	// Pause autoplay cleanly when mouse pointer hovers anywhere over the carousel stage (including outside arrows).
@@ -210,7 +236,30 @@ function initCarouselInstance( rootEl ) {
 		} );
 		stageEl.addEventListener( 'pointerleave', ( event ) => {
 			if (
+				! isLightboxOpen &&
 				event.pointerType === 'mouse' &&
+				swiperInstance?.params?.autoplay &&
+				swiperInstance?.autoplay
+			) {
+				swiperInstance.autoplay.start();
+			}
+		} );
+	}
+
+	// Pause background autoplay while fullscreen lightbox is open.
+	if ( config.autoplay ) {
+		document.addEventListener( 'efc:lightbox-open', () => {
+			isLightboxOpen = true;
+			if (
+				swiperInstance?.params?.autoplay &&
+				swiperInstance?.autoplay
+			) {
+				swiperInstance.autoplay.stop();
+			}
+		} );
+		document.addEventListener( 'efc:lightbox-close', () => {
+			isLightboxOpen = false;
+			if (
 				swiperInstance?.params?.autoplay &&
 				swiperInstance?.autoplay
 			) {

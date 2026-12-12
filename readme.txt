@@ -4,7 +4,7 @@ Tags: gallery, carousel, slider, lightbox, fse
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.1
+Stable tag: 2.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,10 +19,10 @@ Manage both static **Mosaic / Grid Galleries** and dynamic **Showcase Carousels*
 = Key Features =
 
 * **Dual Display Modes:** Switch between an interactive **Carousel** and a static **Mosaic / Grid Gallery**.
-* **Smart Breakpoint Layout Engine:** Independent aspect ratios and column counts across Desktop (`1025px+`), Tablet (`768px–1024px`) and Mobile (`0–767px`). Choose `Original` for an uncropped CSS multi-column mosaic or fixed ratios (`2:3`, `3:4`, `4:5`, `1:1`, `4:3`, `3:2` and `16:9`) for a uniform CSS grid.
+* **Smart Breakpoint Layout Engine:** Independent percentage container width (`10%–100%`), aspect ratios and column counts across Desktop (`1025px+`), Tablet (`768px–1024px`) and Mobile (`0–767px`). Choose `Original` for an uncropped CSS multi-column mosaic or fixed ratios (`2:3`, `3:4`, `4:5`, `1:1`, `4:3`, `3:2` and `16:9`) for a uniform CSS grid.
 * **Dynamic Single Source of Truth:** Pull images dynamically from any published gallery page using **From Page** mode, optional **HTML Anchor** targeting, nested container traversal and cache-friendly **Hybrid Random 20** shuffling.
-* **Conditional Asset Loading:** Enqueues zero frontend JavaScript on static galleries without lightbox, loads a tiny standalone keyboard and touch lightbox only when enabled in gallery mode and loads modular Swiper assets strictly when carousel mode is active.
-* **Native FSE Theme Sync:** Inherits theme color palettes, alpha transparency, spacing scales and wide/full alignments.
+* **Conditional Asset Loading:** Enqueues zero frontend JavaScript on static galleries without lightbox, loads a tiny standalone keyboard and touch lightbox only when enabled in Gallery or Carousel mode and loads modular Swiper assets strictly when Carousel mode is active.
+* **Native FSE Theme Sync:** Defaults to centered full-container spread with theme color palettes, alpha transparency, spacing scales and wide/full alignments.
 
 = Source Code & Development =
 
@@ -36,6 +36,10 @@ https://github.com/elementary-agency/elementary-gallery
 3. Insert the **Elementary Gallery** block inside the Block Editor or Site Editor.
 
 == Changelog ==
+
+= 2.2.2 =
+* Added fullscreen lightbox support to Carousel mode with drag-guard protection and shuffled loop order sync.
+* Added responsive percentage width controls (`10%–100%`) across Desktop, Tablet and Mobile with automatic horizontal centering and default full-container spread.
 
 = 2.2.1 =
 * Tested and verified full compatibility with WordPress 7.2.
