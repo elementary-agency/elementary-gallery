@@ -3,7 +3,7 @@
  * Plugin Name:       Elementary Gallery – Carousel, Mosaic & Lightbox for FSE
  * Plugin URI:        https://github.com/elementary-agency/elementary-gallery
  * Description:       Lightweight, FSE-native responsive image carousel, mosaic/grid gallery and lightbox block for Gutenberg.
- * Version:           2.2.2
+ * Version:           2.2.4
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Elementary Agency
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ELEMENTARY_GALLERY_VERSION', '2.2.2' );
+define( 'ELEMENTARY_GALLERY_VERSION', '2.2.4' );
 
 /**
  * Registers conditional frontend assets (Swiper for Carousel mode, Lightbox when enabled)

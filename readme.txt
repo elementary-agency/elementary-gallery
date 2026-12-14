@@ -4,7 +4,7 @@ Tags: gallery, carousel, slider, lightbox, fse
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.3
+Stable tag: 2.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -36,6 +36,10 @@ https://github.com/elementary-agency/elementary-gallery
 3. Insert the **Elementary Gallery** block inside the Block Editor or Site Editor.
 
 == Changelog ==
+
+= 2.2.4 =
+* Fixed carousel width overflow inside Flex, Stack, Grid and Spectra containers.
+* Synchronized plugin version headers for automatic updates.
 
 = 2.2.2 =
 * Added fullscreen lightbox support to Carousel mode with drag-guard protection and shuffled loop order sync.
