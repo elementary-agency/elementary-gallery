@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Elementary Gallery – Carousel, Mosaic & Lightbox for FSE
  * Plugin URI:        https://github.com/elementary-agency/elementary-gallery
- * Description:       Lightweight, FSE-native responsive image carousel, mosaic/grid gallery and lightbox block for Gutenberg.
- * Version:           2.2.4
+ * Description:       [Discontinued — Moved to Elementary Blocks] Lightweight, FSE-native responsive image carousel, mosaic/grid gallery and lightbox block for Gutenberg.
+ * Version:           2.2.5
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Elementary Agency
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ELEMENTARY_GALLERY_VERSION', '2.2.4' );
+define( 'ELEMENTARY_GALLERY_VERSION', '2.2.5' );
 
 /**
  * Registers conditional frontend assets (Swiper for Carousel mode, Lightbox when enabled)
@@ -78,3 +78,31 @@ function elementary_gallery_register_block(): void {
 	}
 }
 add_action( 'init', 'elementary_gallery_register_block' );
+
+/**
+ * Displays a deprecation notice on the Plugins screen directing administrators to Elementary Blocks.
+ */
+if ( ! function_exists( 'elementary_gallery_deprecation_admin_notice' ) ) {
+	function elementary_gallery_deprecation_admin_notice() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'plugins' !== $screen->id || ! current_user_can( 'install_plugins' ) ) {
+			return;
+		}
+
+		$install_url = admin_url( 'plugin-install.php?s=Elementary+Blocks&tab=search&type=term' );
+		?>
+		<div class="notice notice-warning is-dismissible">
+			<p>
+				<strong><?php echo esc_html( 'Elementary Gallery' ); ?>:</strong>
+				<?php echo esc_html__( 'Standalone development of this plugin has ended and continues as Elementary Blocks.', 'elementary-gallery' ); ?>
+				<a href="<?php echo esc_url( $install_url ); ?>"><?php echo esc_html__( 'Install Elementary Blocks', 'elementary-gallery' ); ?></a>
+				|
+				<a href="<?php echo esc_url( 'https://wordpress.org/plugins/elementary-blocks/' ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'WordPress.org', 'elementary-gallery' ); ?></a>
+				|
+				<a href="<?php echo esc_url( 'https://github.com/elementary-agency/elementary-blocks' ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html__( 'GitHub', 'elementary-gallery' ); ?></a>
+			</p>
+		</div>
+		<?php
+	}
+}
+add_action( 'admin_notices', 'elementary_gallery_deprecation_admin_notice' );

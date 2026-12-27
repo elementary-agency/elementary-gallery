@@ -4,13 +4,17 @@ Tags: gallery, carousel, slider, lightbox, fse
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.4
+Stable tag: 2.2.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Lightweight, FSE-native responsive image carousel, mosaic/grid gallery and zero-dependency lightbox block for Gutenberg.
 
 == Description ==
+
+**IMPORTANT — Discontinued & Moved to Elementary Blocks:** Standalone development of **Elementary Gallery** has ended. Active development continues in **[Elementary Blocks](https://wordpress.org/plugins/elementary-blocks/)** ([GitHub Repository](https://github.com/elementary-agency/elementary-blocks)).
+
+Active development continues as the Elementary Gallery (elementary/gallery) block inside Elementary Blocks with hybrid per-device Gallery and Carousel modes.
 
 **Elementary Gallery** provides a clean, fast and dependency-free visual gallery block built natively for WordPress Full Site Editing (FSE) and modern block themes.
 
@@ -36,6 +40,10 @@ https://github.com/elementary-agency/elementary-gallery
 3. Insert the **Elementary Gallery** block inside the Block Editor or Site Editor.
 
 == Changelog ==
+
+= 2.2.5 =
+* Discontinued standalone plugin: active development has moved to Elementary Blocks (https://wordpress.org/plugins/elementary-blocks/).
+* Added migration guidance and Plugins screen notice directing users to Elementary Blocks (https://github.com/elementary-agency/elementary-blocks).
 
 = 2.2.4 =
 * Fixed carousel width overflow inside Flex, Stack, Grid and Spectra containers.
@@ -67,3 +75,8 @@ https://github.com/elementary-agency/elementary-gallery
 
 = 1.0.0 =
 * Initial release.
+
+== Upgrade Notice ==
+
+= 2.2.5 =
+Standalone development has ended. Active development continues as Elementary Blocks (https://wordpress.org/plugins/elementary-blocks/).

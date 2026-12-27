@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **Obsolete — Continued as Elementary Blocks:** Standalone development of **Elementary Gallery** has ended. Active development continues in **[Elementary Blocks](https://wordpress.org/plugins/elementary-blocks/)**.
+> - **WordPress.org:** https://wordpress.org/plugins/elementary-blocks/
+> - **GitHub:** https://github.com/elementary-agency/elementary-blocks (`https://github.com/elementary-agency/elementary-blocks.git`)
+
 # Elementary Gallery – Carousel, Mosaic & Lightbox for WordPress FSE
 
 Lightweight, FSE-native responsive image carousel, mosaic/grid gallery and lightbox block built specifically for Gutenberg and modern WordPress block themes.
